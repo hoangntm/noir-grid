@@ -7,12 +7,13 @@
     "node": "^24.0.0"
   },
   "scripts": {
-    "build": "turbo run build",
+    "build": "turbo run build --global-deps=registry/** --global-deps=packages/react/package.json --global-deps=packages/angular/package.json",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "turbo run typecheck && tsc --project tsconfig.json",
     "format": "prettier --write .",
-    "e2e": "pnpm --filter @noir-ui/grid-web build && playwright test"
+    "e2e": "pnpm --filter @noir-ui/grid-web build && playwright test",
+    "registry:build": "node registry/build.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
