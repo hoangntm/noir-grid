@@ -14,7 +14,7 @@ _Last updated: 2026-12-11 (evening)_
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
 | G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
-| G5 CLI + registry build | Codex Medium | 🟡 PR #1: fixes pushed (CI green); re-review in progress | `feat/g5-cli` | Review 1: 2 blockers + 5 should-fix → fixed in 1d3ae85. |
+| G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
 | G7 Release | Codex + Codex review | ⏳ Blocked by G5b, G6 | `chore/g7-release` | 🚦 npm account/org by owner. |
@@ -61,4 +61,4 @@ _Last updated: 2026-12-11 (evening)_
 | G2 | `ctx_6f64e16aa82b` (task `task_8414298df2de`; was `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
 | G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
-| Review PR #1 | `ctx_a70f47058727` (re-review task `task_919aa50e7546`; Codex session 01a2653b-56ac-7ac3-8f78-45e64acf0c14) | codex / gpt-6.2-sol, high | 2026-12-11 |
+| Review PR #1 (settled, released) | `ctx_a70f47058727` (re-review task `task_919aa50e7546`; Codex session 01a2653b-56ac-7ac3-8f78-45e64acf0c14) | codex / gpt-6.2-sol, high | 2026-12-11 |
