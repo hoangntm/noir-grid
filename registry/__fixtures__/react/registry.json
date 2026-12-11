@@ -15,7 +15,7 @@
       "categories": ["grid"],
       "files": [
         {
-          "path": "fixture-grid.tsx",
+          "path": "fixture-grid/fixture-grid.tsx",
           "type": "registry:component",
           "target": "@components/noir-grid/fixture-grid.tsx"
         }
@@ -40,7 +40,7 @@
       "categories": ["grid"],
       "files": [
         {
-          "path": "fixture-part.tsx",
+          "path": "fixture-part/fixture-part.tsx",
           "type": "registry:component",
           "target": "@components/noir-grid/fixture-part.tsx"
         }

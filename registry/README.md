@@ -15,5 +15,5 @@ file targets, and the published JSON contract. Each framework can have an empty
   adapter versions injected into manifest tokens.
 
 Validation uses the [vendored shadcn schemas](schema/vendor/README.md), the
-project's index schema, and the Ajv already pinned through workspace ESLint.
+project's index schema, and Ajv pinned as a workspace build devDependency.
 The CLI ships with zero runtime dependencies.

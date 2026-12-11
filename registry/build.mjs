@@ -1,14 +1,11 @@
 import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path';
 import { stdout } from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { parseArgs } from 'node:util';
+import Ajv from 'ajv';
 import ts from 'typescript';
 
-// Reuse the workspace's lockfile-pinned copy rather than add an importer.
-const require = createRequire(import.meta.url);
-const Ajv = createRequire(require.resolve('eslint'))('ajv');
 const registryDir = fileURLToPath(new URL('.', import.meta.url));
 const site = 'https://grid.noir.io.vn';
 const canonicalBase = site + '/r';
@@ -39,9 +36,9 @@ for (const entry of values['dependency-spec']?.split(',') ?? []) {
 }
 
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
-const ajv = new Ajv({ allErrors: true, schemaId: 'auto' });
+const ajv = new Ajv({ allErrors: true, strict: false });
 // The upstream draft URI uses HTTPS; draft-07 is bundled under its HTTP ID.
-ajv.addSchema(
+ajv.addMetaSchema(
   ajv.getSchema('http://json-schema.org/draft-07/schema#').schema,
   'https://json-schema.org/draft-07/schema',
 );
@@ -61,10 +58,114 @@ for (const name of ['index', 'noir-grid']) {
 
 function validate(schema, data, path) {
   if (!ajv.validate(schema, data))
-    throw new Error(path + ': ' + ajv.errorsText());
+    throw new Error(path + ': schema validation failed: ' + ajv.errorsText());
 }
 
-function rewriteImports(content, path, framework, adapter) {
+const scriptExtensions = [
+  '.ts',
+  '.tsx',
+  '.d.ts',
+  '.js',
+  '.jsx',
+  '.mts',
+  '.d.mts',
+  '.mjs',
+  '.cts',
+  '.d.cts',
+  '.cjs',
+];
+const jsSubstitutions = {
+  '.js': ['.ts', '.tsx', '.d.ts', '.js'],
+  '.jsx': ['.tsx', '.jsx'],
+  '.mjs': ['.mts', '.d.mts', '.mjs'],
+  '.cjs': ['.cts', '.d.cts', '.cjs'],
+};
+
+function findModule(files, path) {
+  const extension = posix.extname(path);
+  const substitutions =
+    Object.hasOwn(jsSubstitutions, extension) && jsSubstitutions[extension];
+  if (substitutions) {
+    const stem = path.slice(0, -extension.length);
+    for (const suffix of substitutions) {
+      const file = files.get(stem + suffix);
+      if (file) return { file, suffix, extension };
+    }
+    return;
+  }
+  if (files.has(path)) return { file: files.get(path) };
+  for (const suffix of scriptExtensions) {
+    const file = files.get(path + suffix);
+    if (file) return { file, suffix, extension: '' };
+  }
+}
+
+const installPrefix = '@components/';
+const targetPattern = /^noir-grid\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function collectFiles(sourceItems, manifestPath) {
+  const sources = new Map();
+  const targets = new Map();
+  const perItem = new Map();
+  for (const [name, item] of sourceItems) {
+    const files = [];
+    for (const file of item.files ?? []) {
+      const path = posix.normalize(file.path);
+      if (
+        posix.isAbsolute(path) ||
+        path === '..' ||
+        path.startsWith('../') ||
+        path.includes('\\') ||
+        sources.has(path)
+      ) {
+        throw new Error(
+          manifestPath + ': invalid or duplicate source path ' + file.path,
+        );
+      }
+      if (
+        !file.target ||
+        !file.target.startsWith(installPrefix) ||
+        !targetPattern.test(file.target.slice(installPrefix.length)) ||
+        posix.extname(path) !== posix.extname(file.target)
+      ) {
+        throw new Error(
+          manifestPath +
+            ': invalid install target for ' +
+            file.path +
+            '; expected @components/noir-grid/<file> with the source extension',
+        );
+      }
+      const installed = file.target.slice(installPrefix.length);
+      const key = installed.toLowerCase();
+      if (targets.has(key))
+        throw new Error(
+          manifestPath + ': duplicate install target ' + file.target,
+        );
+      const entry = { file, path, installed, name };
+      sources.set(path, entry);
+      targets.set(key, entry);
+      files.push(entry);
+    }
+    perItem.set(name, files);
+  }
+  return {
+    sources,
+    targets: new Map(
+      [...targets.values()].map((entry) => [entry.installed, entry]),
+    ),
+    perItem,
+  };
+}
+
+function rewriteImports(
+  content,
+  path,
+  entry,
+  framework,
+  adapter,
+  files,
+  dependencies,
+) {
   const source = ts.createSourceFile(
     path,
     content,
@@ -101,21 +202,67 @@ function rewriteImports(content, path, framework, adapter) {
     if (specifier && ts.isStringLiteralLike(specifier)) {
       const name = specifier.text;
       const prefix = '@/registry/' + framework + '/';
-      const parts = name.slice(prefix.length).split('/');
-      if (
-        name.startsWith(prefix) &&
-        parts.length === 2 &&
-        parts.every(
-          (part) => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..',
-        )
-      ) {
+      const targetDir = posix.dirname(entry.installed);
+      const verifyInstalled = (relativeImport) => {
+        const path = posix.normalize(posix.join(targetDir, relativeImport));
+        const resolved = findModule(files.targets, path);
+        if (!resolved || !dependencies.has(resolved.file.name)) {
+          throw new Error(
+            entry.path +
+              ': import ' +
+              name +
+              ' has no installed file in the declared dependency graph',
+          );
+        }
+        return resolved.file;
+      };
+      if (name.startsWith(prefix)) {
+        const path = name.slice(prefix.length);
+        const owner = path.split('/')[0];
+        const resolved =
+          path === posix.normalize(path) && findModule(files.sources, path);
+        if (
+          !resolved ||
+          owner !== resolved.file.name ||
+          !dependencies.has(owner)
+        ) {
+          throw new Error(
+            entry.path +
+              ': import ' +
+              name +
+              ' has no source file in the declared dependency graph',
+          );
+        }
+        const installed = posix.basename(resolved.file.installed);
+        if (resolved.suffix && !installed.endsWith(resolved.suffix)) {
+          throw new Error(
+            entry.path +
+              ': install target changes the module extension for ' +
+              name,
+          );
+        }
+        const target = resolved.suffix
+          ? installed.slice(0, -resolved.suffix.length) + resolved.extension
+          : installed;
+        const replacement = './' + target;
+        if (verifyInstalled(replacement) !== resolved.file) {
+          throw new Error(
+            entry.path +
+              ': rewritten import ' +
+              replacement +
+              ' resolves to the wrong file for ' +
+              name,
+          );
+        }
         edits.push([
           specifier.getStart(source) + 1,
           specifier.getEnd() - 1,
-          './' + parts[1],
+          replacement,
         ]);
-      } else if (!packages.includes(name) && !/^\.\.?\//.test(name)) {
-        throw new Error(path + ': forbidden import ' + name);
+      } else if (/^\.\.?\//.test(name)) {
+        verifyInstalled(name);
+      } else if (!packages.includes(name)) {
+        throw new Error(entry.path + ': forbidden import ' + name);
       }
     }
     ts.forEachChild(node, visit);
@@ -183,7 +330,7 @@ for (const framework of ['react', 'angular']) {
     sourceItems.set(item.name, item);
   }
 
-  const complete = new Set();
+  const closures = new Map();
   const active = new Set();
   const itemUrls = new Map(
     [...sourceItems.keys()].map((name) => [
@@ -192,23 +339,27 @@ for (const framework of ['react', 'angular']) {
     ]),
   );
   function checkDependencies(name) {
-    if (complete.has(name)) return;
+    if (closures.has(name)) return closures.get(name);
     if (active.has(name))
       throw new Error(manifestPath + ': dependency cycle through ' + name);
     active.add(name);
+    const closure = new Set([name]);
     for (const dependency of sourceItems.get(name).registryDependencies ?? []) {
       const child = itemUrls.get(dependency);
       if (!child)
         throw new Error(
           manifestPath + ': ' + name + ' has invalid dependency ' + dependency,
         );
-      checkDependencies(child);
+      for (const dependency of checkDependencies(child))
+        closure.add(dependency);
     }
     active.delete(name);
-    complete.add(name);
+    closures.set(name, closure);
+    return closure;
   }
   for (const name of sourceItems.keys()) checkDependencies(name);
 
+  const files = collectFiles(sourceItems, manifestPath);
   const publishedItems = [];
   const catalogueItems = [];
   for (const [name, source] of sourceItems) {
@@ -235,17 +386,20 @@ for (const framework of ['react', 'angular']) {
     if (source.files) {
       const sourceRoot = await realpath(sourceDir);
       item.files = await Promise.all(
-        source.files.map(async (file) => {
-          const path = resolve(sourceDir, file.path);
+        files.perItem.get(name).map(async (entry) => {
+          const path = resolve(sourceDir, entry.path);
           assertInside(sourceDir, path);
           assertInside(sourceRoot, await realpath(path));
           return {
-            ...file,
+            ...entry.file,
             content: rewriteImports(
               await readFile(path, 'utf8'),
               path,
+              entry,
               framework,
               adapter,
+              files,
+              closures.get(name),
             ),
           };
         }),
@@ -268,11 +422,7 @@ for (const framework of ['react', 'angular']) {
       url: rewrite(manifestUrl + '/' + name + '.json'),
       registryDependencies: item.registryDependencies ?? [],
       dependencies: item.dependencies ?? [],
-      files: (item.files ?? []).map((file) =>
-        file.target?.startsWith('@components/')
-          ? file.target.slice('@components/'.length)
-          : posix.basename(file.path.replaceAll('\\', '/')),
-      ),
+      files: files.perItem.get(name).map((entry) => entry.installed),
     });
   }
   const path = 'r/' + framework + '/registry.json';

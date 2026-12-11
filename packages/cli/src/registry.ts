@@ -69,7 +69,8 @@ function file(value: unknown): value is RegistryFile {
   if (
     !isRecord(value) ||
     !string(value.path) ||
-    !itemTypes.has(String(value.type)) ||
+    typeof value.type !== 'string' ||
+    !itemTypes.has(value.type) ||
     typeof value.content !== 'string'
   )
     return false;
@@ -139,14 +140,27 @@ function validateItem(
 function indexItem(value: unknown): value is IndexItem {
   return (
     isRecord(value) &&
-    validName.test(string(value.name) ?? '') &&
-    itemTypes.has(string(value.type) ?? '') &&
-    Boolean(string(value.url)) &&
+    typeof value.name === 'string' &&
+    typeof value.type === 'string' &&
+    typeof value.url === 'string' &&
     strings(value.files) &&
     strings(value.registryDependencies) &&
     strings(value.dependencies) &&
     (value.title === undefined || typeof value.title === 'string') &&
     (value.description === undefined || typeof value.description === 'string')
+  );
+}
+
+function catalogue(value: unknown): value is { items: IndexItem[] } {
+  return (
+    isRecord(value) &&
+    typeof value.registry === 'string' &&
+    isRecord(value.packages) &&
+    Object.values(value.packages).every(
+      (version) => typeof version === 'string',
+    ) &&
+    Array.isArray(value.items) &&
+    value.items.every(indexItem)
   );
 }
 
@@ -233,15 +247,23 @@ export class Registry {
 
   async list(): Promise<IndexItem[]> {
     const data = record(await this.read(this.base + '/index.json'));
-    if (data.version !== 1)
+    if (typeof data.version === 'number' && data.version !== 1)
       throw new CliError(
         4,
-        'Unsupported registry index version: ' + String(data.version),
+        'Unsupported registry index version: ' + data.version,
       );
-    const items = record(record(data.frameworks)[this.framework]).items;
-    if (!Array.isArray(items) || !items.every(indexItem))
+    const { react, angular } = record(data.frameworks);
+    if (
+      data.version !== 1 ||
+      typeof data.$schema !== 'string' ||
+      data.name !== 'noir-grid' ||
+      typeof data.homepage !== 'string' ||
+      !catalogue(react) ||
+      !catalogue(angular)
+    ) {
       throw new CliError(4, 'Invalid registry index for ' + this.framework);
-    return items;
+    }
+    return (this.framework === 'react' ? react : angular).items;
   }
 }
 

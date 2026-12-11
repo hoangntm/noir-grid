@@ -1,9 +1,18 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -356,7 +365,8 @@ test.skipIf(process.platform === 'win32')(
     expect((await cli(cwd, 'init', '--yes')).code).toBe(0);
 
     const env = {
-      PATH: managerDir + ':' + process.env.PATH,
+      PATH: managerDir + delimiter + process.env.PATH,
+      SHELL: '/bin/sh',
       NOIR_GRID_TEST_INSTALL_LOG: log,
       NOIR_GRID_TEST_INSTALL_STATUS: '1',
     };
@@ -380,3 +390,332 @@ test.skipIf(process.platform === 'win32')(
     expect(retried.stdout).toContain('unchanged');
   },
 );
+
+test.skipIf(process.platform === 'win32')(
+  'quotes argv in both manual install messages and renders inert JSON for unknown shells',
+  async () => {
+    const cwd = join(temp, 'install-quoting');
+    const log = join(cwd, 'argv.txt');
+    await mkdir(cwd);
+    await writeFile(
+      join(cwd, 'package.json'),
+      JSON.stringify({
+        packageManager: 'npm@10',
+        dependencies: { react: '^19' },
+      }),
+    );
+    await writeFile(
+      join(cwd, 'npm'),
+      '#!/bin/sh\nprintf "%s\\n" "$@" > "$NOIR_GRID_TEST_INSTALL_LOG"\nexit 1\n',
+      { mode: 0o755 },
+    );
+    const spec = "example@file:literal '$HOME' `printf label` $(printf suffix)";
+    await writeFile(
+      join(cwd, 'item.json'),
+      JSON.stringify({
+        name: 'quote-test',
+        type: 'registry:component',
+        meta: { framework: 'react' },
+        dependencies: [spec],
+      }),
+    );
+    const env = {
+      PATH: cwd + delimiter + process.env.PATH,
+      SHELL: '/bin/sh',
+      NOIR_GRID_TEST_INSTALL_LOG: log,
+    };
+    expect((await cli(cwd, 'init', '--yes')).code).toBe(0);
+    const args = ['add', './item.json', '--yes'];
+    const skipped = await runCli(cwd, env, [...args, '--no-install']);
+    expect(skipped.code, skipped.stderr).toBe(0);
+    const command = skipped.stdout
+      .split('\n')
+      .find((line) => line.startsWith('npm install '));
+    expect(command).toBeDefined();
+    expect(command).toContain("'\\''");
+    const manual = await exec('/bin/sh', ['-c', command!], { cwd, env }).catch(
+      (error: unknown) => error,
+    );
+    expect(manual).toMatchObject({ code: 1 });
+    expect(await readFile(log, 'utf8')).toBe('install\n' + spec + '\n');
+
+    const failed = await runCli(cwd, env, args);
+    expect(failed.code).toBe(6);
+    expect(failed.stderr).toContain('Run ' + command);
+    const unknown = await runCli(cwd, { ...env, SHELL: '/unknown/shell' }, [
+      ...args,
+      '--no-install',
+    ]);
+    expect(unknown.code).toBe(0);
+    const [prefix, argv] = unknown.stdout.trim().split(' (JSON): ');
+    expect(prefix).toBe('Manual install arguments');
+    expect(JSON.parse(argv!)).toEqual(['npm', 'install', spec]);
+  },
+);
+
+test.skipIf(process.platform === 'win32').each([
+  ['hard', 'components/noir-grid/fixture-grid.tsx'],
+  ['hard', 'src/styles.css'],
+  ['symbolic', 'components/noir-grid/fixture-grid.tsx'],
+  ['symbolic', 'src/styles.css'],
+] as const)(
+  'preserves the peer file when the %s link points to %s',
+  async (kind, path) => {
+    const cwd = await mkdtemp(join(temp, 'link-project-'));
+    const outside = join(temp, 'peer-' + kind + '-' + path.split('/').at(-1));
+    const original = '/* content in the peer file */\n';
+    await mkdir(join(cwd, 'components/noir-grid'), { recursive: true });
+    await mkdir(join(cwd, 'src'));
+    await writeFile(
+      join(cwd, 'package.json'),
+      JSON.stringify({
+        dependencies: { react: '^19', tailwindcss: '^4' },
+      }),
+    );
+    await writeFile(outside, original);
+    const destination = join(cwd, path);
+    const stylesheet = path.endsWith('.css');
+    const args = [
+      'init',
+      '--components',
+      'components',
+      '--css',
+      'src/styles.css',
+      '--yes',
+    ];
+    expect((await cli(cwd, ...args)).code).toBe(0);
+    if (kind === 'hard') await link(outside, destination);
+    else await symlink(outside, destination);
+
+    const result = await cli(
+      cwd,
+      'add',
+      'fixture-grid',
+      '--overwrite',
+      '--no-install',
+    );
+    expect(result.code, result.stderr).toBe(kind === 'hard' ? 0 : 4);
+    expect(await readFile(outside, 'utf8')).toBe(original);
+    if (kind === 'hard') {
+      expect(await readFile(destination, 'utf8')).toContain(
+        stylesheet ? '@theme inline' : "from './fixture-part'",
+      );
+    } else {
+      expect(result.stderr).toContain('Target must be a regular file');
+      expect(await readFile(destination, 'utf8')).toBe(original);
+    }
+  },
+);
+
+test('rejects forced framework mismatches and identifiable JavaScript-only projects', async () => {
+  const cwd = join(temp, 'framework-checks');
+  const pkg = join(cwd, 'package.json');
+  await mkdir(cwd);
+  await writeFile(pkg, '{}');
+  const absent = await cli(cwd, 'init', '--framework', 'react', '--yes');
+  expect(absent.code).toBe(3);
+  expect(absent.stderr).toContain('Selected framework react was not detected');
+  await writeFile(pkg, JSON.stringify({ dependencies: { react: '^19' } }));
+  expect((await cli(cwd, 'init', '--framework', 'angular', '--yes')).code).toBe(
+    3,
+  );
+  await writeFile(join(cwd, 'jsconfig.json'), '{}');
+  const javascript = await cli(cwd, 'init', '--framework', 'react', '--yes');
+  expect(javascript.code).toBe(3);
+  expect(javascript.stderr).toContain('requires a TypeScript project');
+  await expect(readFile(join(cwd, 'noir-grid.json'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
+  await writeFile(join(cwd, 'tsconfig.json'), '{}');
+  expect((await cli(cwd, 'init', '--framework', 'react', '--yes')).code).toBe(
+    0,
+  );
+});
+
+test('uses the published config and index shapes and rejects nonstring file types', async () => {
+  const cwd = join(temp, 'schema-checks');
+  const localRegistry = join(cwd, 'registry');
+  await mkdir(localRegistry, { recursive: true });
+  await writeFile(
+    join(cwd, 'package.json'),
+    JSON.stringify({ dependencies: { react: '^19' } }),
+  );
+  expect((await cli(cwd, 'init', '--yes')).code).toBe(0);
+  const configPath = join(cwd, 'noir-grid.json');
+  const config = JSON.parse(await readFile(configPath, 'utf8'));
+  await writeFile(configPath, JSON.stringify({ ...config, $schema: 19 }));
+  const invalidConfig = await cli(cwd, 'list');
+  expect(invalidConfig.code).toBe(3);
+  expect(invalidConfig.stderr).toContain('Invalid noir-grid.json');
+  await writeFile(configPath, JSON.stringify(config));
+  const validIndex = JSON.parse(
+    await readFile(join(registryDir, 'r/index.json'), 'utf8'),
+  );
+  for (const index of [
+    { version: 1, frameworks: { react: { items: [] } } },
+    { ...validIndex, frameworks: { react: validIndex.frameworks.react } },
+    {
+      ...validIndex,
+      frameworks: {
+        ...validIndex.frameworks,
+        angular: {
+          ...validIndex.frameworks.angular,
+          packages: { angular: 20 },
+        },
+      },
+    },
+  ]) {
+    await writeFile(join(localRegistry, 'index.json'), JSON.stringify(index));
+    const invalidIndex = await cli(cwd, 'list', '--registry', localRegistry);
+    expect(invalidIndex.code).toBe(4);
+    expect(invalidIndex.stderr).toContain('Invalid registry index');
+  }
+  await writeFile(
+    join(cwd, 'item.json'),
+    JSON.stringify({
+      name: 'invalid-file',
+      type: 'registry:component',
+      meta: { framework: 'react' },
+      files: [
+        {
+          path: 'invalid.ts',
+          type: ['registry:component'],
+          content: 'export {};',
+        },
+      ],
+    }),
+  );
+  const invalidItem = await cli(cwd, 'add', './item.json', '--no-install');
+  expect(invalidItem.code).toBe(4);
+  expect(invalidItem.stderr).toContain('Invalid registry item');
+});
+
+test('reports absent and partially installed files as explicit item differences', async () => {
+  const cwd = join(temp, 'missing-diff');
+  await mkdir(cwd);
+  await writeFile(
+    join(cwd, 'package.json'),
+    JSON.stringify({ dependencies: { react: '^19' } }),
+  );
+  expect((await cli(cwd, 'init', '--yes')).code).toBe(0);
+  expect((await cli(cwd, 'diff', '--exit-code')).code).toBe(0);
+  const first = {
+    path: 'first.ts',
+    type: 'registry:component',
+    content: 'export {};\n',
+  };
+  await writeFile(
+    join(cwd, 'item.json'),
+    JSON.stringify({
+      name: 'multiple-files',
+      type: 'registry:component',
+      meta: { framework: 'react' },
+      files: [first, { ...first, path: 'second.ts' }],
+    }),
+  );
+  const missing = await cli(
+    cwd,
+    'diff',
+    './item.json',
+    '--exit-code',
+    '--json',
+  );
+  expect(missing.code).toBe(8);
+  expect(
+    JSON.parse(missing.stdout).map((file: { status: string }) => file.status),
+  ).toEqual(['not installed', 'not installed']);
+  await mkdir(join(cwd, 'components'));
+  await writeFile(join(cwd, 'components', first.path), first.content);
+  const partial = await cli(
+    cwd,
+    'diff',
+    './item.json',
+    '--exit-code',
+    '--json',
+  );
+  expect(partial.code).toBe(8);
+  expect(
+    JSON.parse(partial.stdout).map((file: { status: string }) => file.status),
+  ).toEqual(['up to date', 'not installed']);
+  expect((await cli(cwd, 'diff', './item.json')).code).toBe(0);
+});
+
+async function scratchRegistry() {
+  const cwd = await mkdtemp(join(temp, 'scratch-registry-'));
+  await Promise.all([
+    ...['build.mjs', 'schema', '__fixtures__'].map((entry) =>
+      cp(join(root, 'registry', entry), join(cwd, 'registry', entry), {
+        recursive: true,
+      }),
+    ),
+    ...['react', 'angular'].map(async (framework) => {
+      const directory = join(cwd, 'packages', framework);
+      await mkdir(directory, { recursive: true });
+      await cp(
+        join(root, 'packages', framework, 'package.json'),
+        join(directory, 'package.json'),
+      );
+    }),
+    symlink(join(root, 'node_modules'), join(cwd, 'node_modules'), 'junction'),
+  ]);
+  const manifestPath = join(cwd, 'registry/__fixtures__/react/registry.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const out = join(cwd, 'output');
+  return {
+    manifest,
+    out,
+    async build() {
+      await writeFile(manifestPath, JSON.stringify(manifest));
+      return exec(
+        process.execPath,
+        [join(cwd, 'registry/build.mjs'), '--fixtures', '--out', out],
+        { cwd },
+      );
+    },
+  };
+}
+
+test('exits nonzero on a manifest that violates the shadcn schema', async () => {
+  const scratch = await scratchRegistry();
+  scratch.manifest.items[0].dependencies = [123];
+  await expect(scratch.build()).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringMatching(
+      /registry\.json: schema validation failed: .*dependencies\/0 must be string/i,
+    ),
+  });
+  await expect(
+    readFile(join(scratch.out, 'r/index.json')),
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+test('uses the declared dependency target to rewrite imports and index installed paths', async () => {
+  const scratch = await scratchRegistry();
+  const [grid, part] = scratch.manifest.items;
+  part.files[0].target = '@components/noir-grid/renamed-part.tsx';
+  await scratch.build();
+  const item = JSON.parse(
+    await readFile(join(scratch.out, 'r/react/fixture-grid.json'), 'utf8'),
+  );
+  expect(item.files[0].content).toContain("from './renamed-part'");
+  const index = JSON.parse(
+    await readFile(join(scratch.out, 'r/index.json'), 'utf8'),
+  );
+  expect(
+    index.frameworks.react.items.find(
+      (item: { name: string }) => item.name === 'fixture-part',
+    ).files,
+  ).toEqual(['noir-grid/renamed-part.tsx']);
+  grid.registryDependencies = [];
+  await expect(scratch.build()).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      'no source file in the declared dependency graph',
+    ),
+  });
+  part.files[0].target = '@lib/noir-grid/renamed-part.tsx';
+  await expect(scratch.build()).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining('invalid install target'),
+  });
+});

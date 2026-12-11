@@ -1,5 +1,25 @@
-import { lstat, readFile, realpath, stat } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 
 export const canonicalBase = 'https://grid.noir.io.vn/r';
 export const frameworks = ['react', 'angular'] as const;
@@ -9,6 +29,7 @@ export type Manager = (typeof managers)[number];
 export type Data = Record<string, unknown>;
 
 export interface Config extends Data {
+  $schema?: string;
   version: 1;
   framework: Framework;
   packageManager: Manager;
@@ -127,6 +148,7 @@ export async function loadConfig(
   const tailwind = record(data.tailwind);
   const aliases = record(data.aliases);
   if (
+    (data.$schema !== undefined && typeof data.$schema !== 'string') ||
     data.version !== 1 ||
     !isFramework(data.framework) ||
     !isManager(data.packageManager) ||
@@ -163,15 +185,21 @@ export async function safeProjectFile(
   path: string,
 ): Promise<string> {
   const file = resolve(cwd, projectRelative(cwd, path));
+  if (file === cwd)
+    throw new CliError(4, 'Target must be a regular file: ' + path);
   const root = await realpath(cwd);
   let parent = file;
   while (parent !== cwd) {
+    let entry;
     try {
-      await lstat(parent);
+      entry = await lstat(parent);
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') throw error;
       parent = dirname(parent);
       continue;
+    }
+    if (parent === file && !entry.isFile()) {
+      throw new CliError(4, 'Target must be a regular file: ' + path);
     }
     // A dangling link is an existing path too. Refuse it before writing.
     let actual;
@@ -185,6 +213,46 @@ export async function safeProjectFile(
     break;
   }
   return file;
+}
+
+export async function writeProjectFile(
+  cwd: string,
+  path: string,
+  content: string,
+  replace: boolean,
+): Promise<void> {
+  const file = await safeProjectFile(cwd, path);
+  await mkdir(dirname(file), { recursive: true });
+  await safeProjectFile(cwd, path);
+  const parent = await realpath(dirname(file));
+  projectRelative(await realpath(cwd), parent);
+  const destination = join(parent, basename(file));
+  if (!replace) {
+    await writeFile(destination, content, { flag: 'wx' });
+    return;
+  }
+
+  // Replace the directory entry so other links to its old inode are untouched.
+  const mode = (await lstat(destination)).mode & 0o777;
+  const scratch = await mkdtemp(join(parent, '.noir-grid-'));
+  const temporary = join(scratch, basename(file));
+  try {
+    await writeFile(temporary, content, { flag: 'wx' });
+    await chmod(temporary, mode);
+    await rename(temporary, destination);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+export async function hasJavaScriptOnlyConfig(cwd: string): Promise<boolean> {
+  if (!(await exists(resolve(cwd, 'jsconfig.json')))) return false;
+  const files = await readdir(cwd, { withFileTypes: true });
+  return !files.some(
+    (file) =>
+      (file.isFile() || file.isSymbolicLink()) &&
+      /^tsconfig(?:\..+)?\.json$/.test(file.name),
+  );
 }
 
 export function detectFrameworks(

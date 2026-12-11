@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout, stderr } from 'node:process';
 import { unifiedDiff } from './diff.js';
@@ -12,6 +11,7 @@ import {
   detectFrameworks,
   detectManager,
   detectTailwind,
+  hasJavaScriptOnlyConfig,
   isFramework,
   loadConfig,
   majorVersion,
@@ -22,6 +22,7 @@ import {
   readProjectJson,
   record,
   safeProjectFile,
+  writeProjectFile,
 } from './project.js';
 import type { Config, Data, Framework, Manager } from './project.js';
 import { Registry } from './registry.js';
@@ -139,14 +140,22 @@ export async function init(options: Options) {
       framework = answer;
     }
   }
-  if (!framework)
+  if (!framework || !detected.includes(framework)) {
     throw new CliError(
       3,
-      'unsupported project; React 19+ or Angular 20+ required',
+      framework
+        ? 'Selected framework ' +
+            framework +
+            ' was not detected in this project.'
+        : 'unsupported project; React 19+ or Angular 20+ required',
     );
+  }
   const components =
     (await readProjectJson(resolve(cwd, 'components.json'))) ?? {};
-  if (framework === 'react' && components.tsx === false)
+  if (
+    (framework === 'react' && components.tsx === false) ||
+    (await hasJavaScriptOnlyConfig(cwd))
+  )
     throw new CliError(3, 'noir-grid requires a TypeScript project.');
 
   const major = majorVersion(
@@ -221,9 +230,13 @@ export async function init(options: Options) {
   };
   if (framework === 'angular') delete config.rsc;
   else config.rsc = typeof components.rsc === 'boolean' ? components.rsc : true;
-  await writeFile(configPath, JSON.stringify(config, null, 2) + '\n', {
-    flag: previousContent === undefined ? 'wx' : 'w',
-  });
+  await writeProjectFile(
+    cwd,
+    'noir-grid.json',
+    JSON.stringify(config, null, 2) + '\n',
+    previousContent !== undefined,
+  );
+
   print(options, 'Wrote noir-grid.json. Next: noir-grid add grid');
 }
 
@@ -277,12 +290,19 @@ export function installCommands(
   return commands;
 }
 
-function printableCommand(command: string[]) {
-  return command
+function manualInstall(command: string[], label = ''): string {
+  const shell = basename(process.env.SHELL ?? '');
+  if (!['sh', 'bash', 'dash', 'zsh', 'ksh'].includes(shell)) {
+    return 'Manual install arguments (JSON): ' + JSON.stringify(command);
+  }
+  const quoted = command
     .map((word) =>
-      /^[\w@./:^~+\\-]+$/.test(word) ? word : JSON.stringify(word),
+      /^[A-Za-z0-9_@./-]+$/.test(word)
+        ? word
+        : "'" + word.replaceAll("'", "'\\''") + "'",
     )
     .join(' ');
+  return label + quoted;
 }
 
 async function install(options: Options, command: string[]) {
@@ -315,14 +335,14 @@ async function install(options: Options, command: string[]) {
       6,
       'Dependency installation failed: ' +
         String(error) +
-        '. Run ' +
-        printableCommand(command),
+        '. ' +
+        manualInstall(command, 'Run '),
     );
   }
   if (status !== 0)
     throw new CliError(
       6,
-      'Dependency installation failed. Run ' + printableCommand(command),
+      'Dependency installation failed. ' + manualInstall(command, 'Run '),
     );
 }
 
@@ -433,11 +453,7 @@ export async function add(options: Options, args: string[]) {
   }
   for (const { path, content, action } of plan) {
     if (action === 'create' || action === 'overwrite') {
-      const absolute = await safeProjectFile(cwd, path);
-      await mkdir(dirname(absolute), { recursive: true });
-      await writeFile(absolute, content, {
-        flag: action === 'create' ? 'wx' : 'w',
-      });
+      await writeProjectFile(cwd, path, content, action === 'overwrite');
     }
     print(
       options,
@@ -447,18 +463,14 @@ export async function add(options: Options, args: string[]) {
         ')',
     );
   }
-  if (cssFile && afterCss !== undefined && beforeCss !== afterCss) {
-    await safeProjectFile(cwd, cssPath!);
-    await mkdir(dirname(cssFile), { recursive: true });
-    await writeFile(cssFile, afterCss, {
-      flag: beforeCss === undefined ? 'wx' : 'w',
-    });
+  if (cssPath && afterCss !== undefined && beforeCss !== afterCss) {
+    await writeProjectFile(cwd, cssPath, afterCss, beforeCss !== undefined);
     print(options, 'Updated ' + cssPath);
   }
   if (block && !cssFile)
     print(options, 'Add this CSS to your project stylesheet:\n' + block);
   for (const command of commands) {
-    if (options['no-install']) print(options, printableCommand(command));
+    if (options['no-install']) print(options, manualInstall(command));
     else await install(options, command);
   }
   for (const item of items) if (item.docs) print(options, item.docs);
@@ -550,7 +562,7 @@ export async function diff(
   if (argument) {
     const [item] = await registry.resolve([argument], false);
     const files = await compare(item!);
-    differences = files.some((file) => file.status === 'modified');
+    differences = files.some((file) => file.status !== 'up to date');
     for (const file of files) {
       if (file.diff) print(options, file.diff.slice(0, -1));
       else if (file.status === 'not installed')
