@@ -22,7 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test --coverage
       - name: Validate registry fixtures
         run: pnpm registry:build --fixtures --out "${{ runner.temp }}/noir-grid-registry"
       - run: pnpm build
@@ -33,5 +33,7 @@ jobs:
           test -s apps/web/dist/r/index.json
           test -s apps/web/dist/schema/noir-grid.json
           test -s apps/web/dist/schema/index.json
+      - run: pnpm --filter @noir-ui/grid-core size
+      - run: pnpm --filter @noir-ui/grid-core bench --ci
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
