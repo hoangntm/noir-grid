@@ -10,7 +10,7 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 open, resumed 2026-12-12 06:06 (same thread); fixing size gate (<8 kB) + CI | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3: CI green except size (9,959 B vs 8,000 B). Size rewrite (API frozen) ‖ Codex API review @ 9b78523 in parallel | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
 | G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
@@ -47,6 +47,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-11 20:40 | Owner switched Codex to another account (Orca active Codex account = System default → `~/.codex`, which has gpt-6.2-sol + fast mode off). G2 and PR #1 re-review resumed **in their original Codex threads** (`codex resume <session>` in the same Orca terminals with `CODEX_HOME=~/.codex`), then rebound to Orca tasks: G2 → dispatch `ctx_6f64e16aa82b`, re-review → `ctx_a70f47058727`. Scheduled 00:52 resume cancelled. | Coordinator |
 | 2026-12-11 20:45 | Second Codex account also hit its limit during G2 (PR #3 already open, branch ahead 4). Auto-resume scheduled 00:51 on the managed account (reset 00:46), fallback ~/.codex after 01:29. Same thread: Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78 in terminal term_e98c07bc-9744-401f-a1ba-95cea0f762d9. | Coordinator |
 | 2026-12-12 06:06 | Orca restarted at 06:05 and relaunched the G2 Codex session 01a2652f in the same thread (new terminal term_a02deb5ac3242977e837c140aa186042, gpt-6.2-sol high, limits reset). Session-only 00:51 cron was lost with the old Coordinator session. Coordinator sent "continue" to ctx_6f64e16aa82b; branch already rebased on main. | Coordinator |
+| 2026-12-12 | G2 asked whether to rewrite internals for the 8 kB gate before or after API review. Decision: in parallel. Worker shrinks internals with public API/types/behavior frozen, new commits only on top of 9b78523; reviewer `ctx_3592200f0b5e` reviews API at 9b78523. Gate stays 8,000 B (PRD M-4 hard budget); if unreachable without API change, worker reports the trade-off instead of changing API. | Coordinator |
 
 ## Open questions (ask at next gate)
 
@@ -61,6 +62,7 @@ _Last updated: 2026-12-11 (evening)_
 | G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
 | G2 | `ctx_6f64e16aa82b` (task `task_8414298df2de`; was `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
+| Review PR #3 | `ctx_3592200f0b5e` (task `task_5778c811454f`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
 | Review PR #1 (settled, released) | `ctx_a70f47058727` (re-review task `task_919aa50e7546`; Codex session 01a2653b-56ac-7ac3-8f78-45e64acf0c14) | codex / gpt-6.2-sol, high | 2026-12-11 |
