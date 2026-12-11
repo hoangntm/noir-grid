@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { Ajv } from 'ajv';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { canonicalBase } from '../src/project.js';
 
@@ -658,12 +659,14 @@ async function scratchRegistry() {
     }),
     symlink(join(root, 'node_modules'), join(cwd, 'node_modules'), 'junction'),
   ]);
-  const manifestPath = join(cwd, 'registry/__fixtures__/react/registry.json');
+  const source = join(cwd, 'registry/__fixtures__/react');
+  const manifestPath = join(source, 'registry.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const out = join(cwd, 'output');
   return {
     manifest,
     out,
+    source,
     async build() {
       await writeFile(manifestPath, JSON.stringify(manifest));
       return exec(
@@ -719,3 +722,82 @@ test('uses the declared dependency target to rewrite imports and index installed
     stderr: expect.stringContaining('invalid install target'),
   });
 });
+
+test('rejects a relative import that would select a different file after installation', async () => {
+  const scratch = await scratchRegistry();
+  const [grid] = scratch.manifest.items;
+  grid.files.push({
+    path: 'fixture-grid/helper.ts',
+    type: 'registry:component',
+    target: '@components/noir-grid/helper.ts',
+  });
+  await writeFile(
+    join(scratch.source, grid.files[0].path),
+    "export { value } from './helper';\n",
+  );
+  await writeFile(
+    join(scratch.source, 'fixture-grid/helper.ts'),
+    "export const value = 'original';\n",
+  );
+  await scratch.build();
+
+  grid.files[1].target = '@components/noir-grid/renamed-helper.ts';
+  grid.files.push({
+    path: 'fixture-grid/replacement.ts',
+    type: 'registry:component',
+    target: '@components/noir-grid/helper.ts',
+  });
+  await writeFile(
+    join(scratch.source, 'fixture-grid/replacement.ts'),
+    "export const value = 'replacement';\n",
+  );
+
+  await expect(scratch.build()).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      'relative import ./helper resolves to a different file after installation',
+    ),
+  });
+});
+
+test.each(['react', 'angular'] as const)(
+  'rejects an empty %s index item URL in the schema and diff',
+  async (framework) => {
+    const cwd = await mkdtemp(join(temp, 'empty-url-'));
+    const localRegistry = join(cwd, 'registry');
+    const components = join(cwd, 'components');
+    await mkdir(localRegistry);
+    await writeFile(
+      join(cwd, 'package.json'),
+      JSON.stringify({
+        dependencies:
+          framework === 'react' ? { react: '^19' } : { '@angular/core': '^20' },
+      }),
+    );
+    const init = await cli(cwd, 'init', '--components', 'components', '--yes');
+    expect(init.code, init.stderr).toBe(0);
+
+    const index = JSON.parse(
+      await readFile(join(registryDir, 'r/index.json'), 'utf8'),
+    );
+    const schema = JSON.parse(
+      await readFile(join(registryDir, 'schema/index.json'), 'utf8'),
+    );
+    const validate = new Ajv().compile(schema);
+    expect(validate(index)).toBe(true);
+    const item = index.frameworks[framework].items[0];
+    await mkdir(join(components, 'noir-grid'), { recursive: true });
+    await writeFile(join(components, item.files[0]), 'export {};\n');
+    item.url = '';
+    expect(validate(index)).toBe(false);
+    expect(validate.errors?.[0]).toMatchObject({
+      instancePath: '/frameworks/' + framework + '/items/0/url',
+      keyword: 'minLength',
+    });
+
+    await writeFile(join(localRegistry, 'index.json'), JSON.stringify(index));
+    const diff = await cli(cwd, 'diff', '--registry', localRegistry);
+    expect(diff.code).toBe(4);
+    expect(diff.stderr).toContain('Invalid registry index');
+  },
+);

@@ -260,7 +260,16 @@ function rewriteImports(
           replacement,
         ]);
       } else if (/^\.\.?\//.test(name)) {
-        verifyInstalled(name);
+        const sourcePath = posix.join(posix.dirname(entry.path), name);
+        const resolved = findModule(files.sources, sourcePath);
+        if (resolved?.file !== verifyInstalled(name)) {
+          throw new Error(
+            entry.path +
+              ': relative import ' +
+              name +
+              ' resolves to a different file after installation',
+          );
+        }
       } else if (!packages.includes(name)) {
         throw new Error(entry.path + ': forbidden import ' + name);
       }

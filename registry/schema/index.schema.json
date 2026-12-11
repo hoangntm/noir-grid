@@ -48,7 +48,8 @@
                     "type": "string"
                   },
                   "url": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "registryDependencies": {
                     "type": "array",
@@ -112,7 +113,8 @@
                     "type": "string"
                   },
                   "url": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "registryDependencies": {
                     "type": "array",

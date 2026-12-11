@@ -143,6 +143,7 @@ function indexItem(value: unknown): value is IndexItem {
     typeof value.name === 'string' &&
     typeof value.type === 'string' &&
     typeof value.url === 'string' &&
+    value.url.length > 0 &&
     strings(value.files) &&
     strings(value.registryDependencies) &&
     strings(value.dependencies) &&
