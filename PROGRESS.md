@@ -10,7 +10,7 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | ⏸ PR #3 open, paused — both Codex accounts limited (managed resets 00:46, ~/.codex 01:29, 2026-12-12 +07) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 open, resumed 2026-12-12 06:06 (same thread); fixing size gate (<8 kB) + CI | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
 | G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
@@ -46,6 +46,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-11 20:25 | Codex hit its usage limit (workspace out of credits, reset 2026-12-12 00:46 +07). G2 and PR #1 re-review paused, NOT moved to Claude (token policy: Claude quota is scarcer). Coordinator scheduled an automatic resume at 00:52 (session-only cron; if this Coordinator session is closed, resume manually: send "continue" to dispatches ctx_23d7b3f2e46d and ctx_c2fc71fb9d64). | Coordinator |
 | 2026-12-11 20:40 | Owner switched Codex to another account (Orca active Codex account = System default → `~/.codex`, which has gpt-6.2-sol + fast mode off). G2 and PR #1 re-review resumed **in their original Codex threads** (`codex resume <session>` in the same Orca terminals with `CODEX_HOME=~/.codex`), then rebound to Orca tasks: G2 → dispatch `ctx_6f64e16aa82b`, re-review → `ctx_a70f47058727`. Scheduled 00:52 resume cancelled. | Coordinator |
 | 2026-12-11 20:45 | Second Codex account also hit its limit during G2 (PR #3 already open, branch ahead 4). Auto-resume scheduled 00:51 on the managed account (reset 00:46), fallback ~/.codex after 01:29. Same thread: Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78 in terminal term_e98c07bc-9744-401f-a1ba-95cea0f762d9. | Coordinator |
+| 2026-12-12 06:06 | Orca restarted at 06:05 and relaunched the G2 Codex session 01a2652f in the same thread (new terminal term_a02deb5ac3242977e837c140aa186042, gpt-6.2-sol high, limits reset). Session-only 00:51 cron was lost with the old Coordinator session. Coordinator sent "continue" to ctx_6f64e16aa82b; branch already rebased on main. | Coordinator |
 
 ## Open questions (ask at next gate)
 
