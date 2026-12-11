@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://grid.noir.io.vn/schema/noir-grid.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "framework": {
+      "enum": ["react", "angular"]
+    },
+    "packageManager": {
+      "enum": ["npm", "pnpm", "yarn", "bun"]
+    },
+    "typescript": {
+      "const": true
+    },
+    "rsc": {
+      "type": "boolean"
+    },
+    "tailwind": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "version": {
+              "const": 4
+            },
+            "css": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["version", "css"]
+        }
+      ]
+    },
+    "aliases": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ui": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lib": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hooks": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["components"]
+    },
+    "registry": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "version",
+    "framework",
+    "packageManager",
+    "typescript",
+    "tailwind",
+    "paths"
+  ],
+  "if": {
+    "properties": {
+      "framework": {
+        "const": "angular"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "rsc": false
+    }
+  }
+}

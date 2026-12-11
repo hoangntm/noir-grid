@@ -1,0 +1,85 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "noir-grid-angular",
+  "homepage": "https://grid.noir.io.vn",
+  "items": [
+    {
+      "name": "fixture-grid",
+      "type": "registry:component",
+      "description": "Test-only grid fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "angular",
+        "fixture": true,
+        "angular": ">=20.0.0"
+      },
+      "categories": ["grid"],
+      "files": [
+        {
+          "path": "fixture-grid/fixture-grid.ts",
+          "type": "registry:component",
+          "target": "@components/noir-grid/fixture-grid.ts"
+        }
+      ],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/angular/fixture-part.json",
+        "https://grid.noir.io.vn/r/angular/fixture-theme.json"
+      ],
+      "dependencies": ["@noir-ui/grid-angular@{{ANGULAR_VERSION}}"],
+      "devDependencies": ["@types/noir-grid-fixture@1.0.0"],
+      "docs": "This item is a test fixture."
+    },
+    {
+      "name": "fixture-part",
+      "type": "registry:component",
+      "description": "Test-only part fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "angular",
+        "fixture": true,
+        "angular": ">=20.0.0"
+      },
+      "categories": ["grid"],
+      "files": [
+        {
+          "path": "fixture-part/fixture-part.ts",
+          "type": "registry:component",
+          "target": "@components/noir-grid/fixture-part.ts"
+        }
+      ],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/angular/fixture-theme.json"
+      ]
+    },
+    {
+      "name": "fixture-theme",
+      "type": "registry:theme",
+      "description": "Test-only theme fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "angular",
+        "fixture": true,
+        "angular": ">=20.0.0"
+      },
+      "categories": ["grid"],
+      "cssVars": {
+        "theme": {
+          "color-grid-test": "var(--grid-test)"
+        },
+        "light": {
+          "grid-test": "white"
+        },
+        "dark": {
+          "grid-test": "black"
+        }
+      },
+      "css": {
+        "@media (prefers-reduced-motion: reduce)": {
+          ":root": {
+            "--grid-transition-duration": "0ms"
+          }
+        }
+      }
+    }
+  ]
+}

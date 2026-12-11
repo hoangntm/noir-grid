@@ -1,0 +1,82 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "noir-grid-react",
+  "homepage": "https://grid.noir.io.vn",
+  "items": [
+    {
+      "name": "fixture-grid",
+      "type": "registry:component",
+      "description": "Test-only grid fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "react",
+        "fixture": true
+      },
+      "categories": ["grid"],
+      "files": [
+        {
+          "path": "fixture-grid/fixture-grid.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/fixture-grid.tsx"
+        }
+      ],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/fixture-part.json",
+        "https://grid.noir.io.vn/r/react/fixture-theme.json"
+      ],
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "devDependencies": ["@types/noir-grid-fixture@1.0.0"],
+      "docs": "This item is a test fixture."
+    },
+    {
+      "name": "fixture-part",
+      "type": "registry:component",
+      "description": "Test-only part fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "react",
+        "fixture": true
+      },
+      "categories": ["grid"],
+      "files": [
+        {
+          "path": "fixture-part/fixture-part.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/fixture-part.tsx"
+        }
+      ],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/fixture-theme.json"
+      ]
+    },
+    {
+      "name": "fixture-theme",
+      "type": "registry:theme",
+      "description": "Test-only theme fixture.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "meta": {
+        "framework": "react",
+        "fixture": true
+      },
+      "categories": ["grid"],
+      "cssVars": {
+        "theme": {
+          "color-grid-test": "var(--grid-test)"
+        },
+        "light": {
+          "grid-test": "white"
+        },
+        "dark": {
+          "grid-test": "black"
+        }
+      },
+      "css": {
+        "@media (prefers-reduced-motion: reduce)": {
+          ":root": {
+            "--grid-transition-duration": "0ms"
+          }
+        }
+      }
+    }
+  ]
+}

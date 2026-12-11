@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "preview": "astro preview",
-    "build": "astro build",
+    "build": "astro build && node ../../registry/build.mjs --out dist",
     "typecheck": "astro check"
   },
   "devDependencies": {
