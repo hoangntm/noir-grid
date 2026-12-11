@@ -48,6 +48,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-11 20:45 | Second Codex account also hit its limit during G2 (PR #3 already open, branch ahead 4). Auto-resume scheduled 00:51 on the managed account (reset 00:46), fallback ~/.codex after 01:29. Same thread: Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78 in terminal term_e98c07bc-9744-401f-a1ba-95cea0f762d9. | Coordinator |
 | 2026-12-12 06:06 | Orca restarted at 06:05 and relaunched the G2 Codex session 01a2652f in the same thread (new terminal term_a02deb5ac3242977e837c140aa186042, gpt-6.2-sol high, limits reset). Session-only 00:51 cron was lost with the old Coordinator session. Coordinator sent "continue" to ctx_6f64e16aa82b; branch already rebased on main. | Coordinator |
 | 2026-12-12 | G2 asked whether to rewrite internals for the 8 kB gate before or after API review. Decision: in parallel. Worker shrinks internals with public API/types/behavior frozen, new commits only on top of 9b78523; reviewer `ctx_3592200f0b5e` reviews API at 9b78523. Gate stays 8,000 B (PRD M-4 hard budget); if unreachable without API change, worker reports the trade-off instead of changing API. | Coordinator |
+| 2026-12-12 06:56 | `~/.codex` account hit its limit again (reset 09:44 +07) for both G2 and the PR #3 reviewer. Managed account (`codex-accounts/99a7d9f1…/home`) verified to have quota; both threads resumed in their same Codex sessions on it: G2 → `ctx_a1a2558577b7` (session 01a2652f), reviewer → `ctx_6801514a3300` (session 01a26766-69ab-7cc1-b8a4-ae3178ad3715). | Coordinator |
 
 ## Open questions (ask at next gate)
 
@@ -61,8 +62,8 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|
 | G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
-| G2 | `ctx_6f64e16aa82b` (task `task_8414298df2de`; was `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
-| Review PR #3 | `ctx_3592200f0b5e` (task `task_5778c811454f`) | codex / gpt-6.2-sol, high | 2026-12-12 |
+| G2 | `ctx_a1a2558577b7` (task `task_8414298df2de`; was `ctx_6f64e16aa82b`, `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
+| Review PR #3 | `ctx_6801514a3300` (task `task_5778c811454f`; was `ctx_3592200f0b5e`; session 01a26766-69ab-7cc1-b8a4-ae3178ad3715) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
 | Review PR #1 (settled, released) | `ctx_a70f47058727` (re-review task `task_919aa50e7546`; Codex session 01a2653b-56ac-7ac3-8f78-45e64acf0c14) | codex / gpt-6.2-sol, high | 2026-12-11 |
