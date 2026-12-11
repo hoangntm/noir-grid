@@ -1,0 +1,55 @@
+# PROGRESS — noir-grid
+
+Maintained by the Coordinator. Source of truth for phase status. See `MASTER_PROMPT.md` §7 for the DAG.
+
+_Last updated: 2026-12-11_
+
+## Phase status
+
+| Phase | Owner (model) | Status | Branch / workspace | Notes |
+|---|---|---|---|---|
+| G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
+| G1 Foundation | Codex High | 🟡 In progress | `main` (initial commit, repo created here) | Will `git init`, create GitHub repo, deploy "Coming soon". |
+| G2 grid-core | Codex High (+ Codex review) | ⏳ Blocked by G1 | `feat/g2-grid-core` | |
+| G3 Design | Claude Opus | ⏳ Blocked by G1 | `docs/g3-design` | 🚦 Gate after. |
+| G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
+| G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
+| G5 CLI + registry build | Codex Medium | ⏳ Blocked by G1 | `feat/g5-cli` | |
+| G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
+| G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
+| G7 Release | Codex + Codex review | ⏳ Blocked by G5b, G6 | `chore/g7-release` | 🚦 npm account/org by owner. |
+
+## Environment check (2026-12-11)
+
+- Local folder contains only `MASTER_PROMPT.md`; not a git repo yet (G1 does `git init`).
+- `gh`: logged in as `hoangntm` (SSH). Repo `hoangntm/noir-grid` does not exist yet (G1 creates it).
+- Node v24.20.0, pnpm 11.24.0, wrangler and codex-cli 0.177.0 installed.
+- Orca 1.4.304 running; one managed Codex account and one managed Claude account available.
+- `npm whoami`: not logged in (expected; owner does this at G7).
+- Website skills: impeccable, design-taste-frontend, design-motion-principles, gsap-core/timeline/scrolltrigger/performance are now available in Claude. `fixing-motion-performance` not seen yet; check before G6.
+
+## Decisions log
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-12-11 | Locked decisions from `MASTER_PROMPT.md` §2 adopted as-is. | Coordinator |
+| 2026-12-11 | G0 runs in the plain folder before `git init`; G1 will commit the spec as the first commit. | Coordinator |
+| 2026-12-11 | Worker model assignment stays as in §0.2 for now (Claude Opus for spec/design/review, Codex for code). Owner may revisit. | Owner |
+| 2026-12-11 | Token budget policy (MASTER_PROMPT §0.2 updated): Codex does code, all code/API/release reviews and G6 critique rounds; Claude only G0 spec, G3 design and one final taste pass in G6. Coordinator stays lean (reads reports + CI, no full diffs) and restarts per major phase from `PROGRESS.md`. | Owner |
+| 2026-12-11 | Codex model = `gpt-6.2-sol` (global `~/.codex/config.toml` + Orca-managed Codex homes). Fast mode is **forbidden** for Codex workers: `service_tier = "default"`, `[features] fast_mode = false, ultrafast_mode = false`. Dispatch Codex workers with `--model gpt-6.2-sol --effort high|medium` explicitly. | Owner |
+| 2026-12-11 | Owner is away and delegated all further decisions to the Coordinator, including gates G0, G3 and G6. Coordinator stops only where the owner must act in person (G7 npm account/org/login). | Owner |
+| 2026-12-11 | G0 gate passed: all 19 recommendations in `docs/spec/OPEN_QUESTIONS.md` accepted as written. Codex account = the single Orca-managed Codex account. | Coordinator (delegated) |
+| 2026-12-11 | G1 builds directly on `main` (initial commit, no remote yet). From G2 on: one branch/worktree per task, PR into `main`, CI must pass. | Coordinator |
+
+## Open questions (ask at next gate)
+
+1. ~~Codex account #1~~ resolved (single managed account).
+2. ~~G0 open questions Q1–Q19~~ resolved (all recommendations accepted).
+3. Angular islands on the Astro site: AnalogJS vs Angular Elements — to decide in G3/G6 (proposal expected from G3).
+
+## Active dispatches
+
+| Phase | Dispatch ID | Agent | Started |
+|---|---|---|---|
+| G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
+| G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
