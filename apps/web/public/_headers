@@ -1,0 +1,3 @@
+# Keep the coming-soon page free of edge-injected scripts.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
