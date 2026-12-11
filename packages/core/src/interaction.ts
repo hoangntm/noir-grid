@@ -4,7 +4,6 @@ import {
   applyTarget,
   constraints,
   duplicate,
-  logicalHandle,
   moveTarget,
   normalizeItem,
   resizeTarget,
@@ -90,31 +89,22 @@ export function begin(
 }
 
 function pointerResize(
-  item: LayoutItem,
-  handle: ResizeHandle,
+  pixels: PixelRect,
   dx: number,
   dy: number,
-  metrics: GridMetrics,
-  maxRows: number,
+  x: number,
+  y: number,
+  pitchX: number,
+  pitchY: number,
+  gapX: number,
+  gapY: number,
+  { minW, maxW, minH, maxH }: ReturnType<typeof constraints>,
 ): PixelRect {
-  const { minW, maxW, minH, maxH } = constraints(item, metrics.cols, maxRows);
-  const { colWidth, gapX, rowHeight, gapY } = metrics;
-  const pixels = toPixels(item, metrics);
-  const x = edge(handle, 'w', 'e');
-  const y = edge(handle, 'n', 's');
   const width = x
-    ? clamp(
-        pixels.width + x * dx,
-        minW * (colWidth + gapX) - gapX,
-        maxW * (colWidth + gapX) - gapX,
-      )
+    ? clamp(pixels.width + x * dx, minW * pitchX - gapX, maxW * pitchX - gapX)
     : pixels.width;
   const height = y
-    ? clamp(
-        pixels.height + y * dy,
-        minH * (rowHeight + gapY) - gapY,
-        maxH * (rowHeight + gapY) - gapY,
-      )
+    ? clamp(pixels.height + y * dy, minH * pitchY - gapY, maxH * pitchY - gapY)
     : pixels.height;
   const left = pixels.left + (x < 0 ? pixels.width - width : 0);
   const top = pixels.top + (y < 0 ? pixels.height - height : 0);
@@ -288,9 +278,10 @@ export function update(
             : 0;
       const dr = Math.round(type === 'cells' ? dy : dy / pitchY);
       if (kind === 'resize') {
-        const logical = handle === null ? 'se' : logicalHandle(handle, rtl);
-        const x = edge(logical, 'w', 'e');
-        const y = edge(logical, 'n', 's');
+        const visual = handle ?? (rtl ? 'sw' : 'se');
+        const visualX = edge(visual, 'w', 'e');
+        const x = rtl ? -visualX : visualX;
+        const y = edge(visual, 'n', 's');
         target = resizeTarget(
           item,
           item.w + x * dc,
@@ -302,12 +293,16 @@ export function update(
         );
         if (type === 'pointer')
           rect = pointerResize(
-            item,
-            handle ?? (rtl ? 'sw' : 'se'),
+            toPixels(item, metrics),
             dx,
             dy,
-            metrics,
-            config.maxRows,
+            visualX,
+            y,
+            pitchX,
+            pitchY,
+            gapX,
+            gapY,
+            constraints(item, cols, config.maxRows),
           );
       } else {
         target = moveTarget(item, item.x + dc, item.y + dr, cols);

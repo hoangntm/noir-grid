@@ -21,7 +21,7 @@ import type {
 
 export type Authored = Record<string, Layout>;
 export type LayoutSources = Readonly<
-  Record<string, { cols: number; items: Layout }>
+  Record<string, { cols?: number; items: Layout }>
 >;
 
 export function draft(layouts?: ResponsiveLayouts): Authored {
@@ -162,32 +162,19 @@ export function readLayouts(
   issues: NormalizeIssue[],
   previous?: ResponsiveLayouts,
 ): Authored {
-  const authored = draft(previous);
-  if (Array.isArray(input)) {
-    authored[active.name] = normalize(
-      input,
-      { ...options, cols: active.cols },
-      issues,
-      active.name,
-    );
-  } else {
-    if (!record(input)) fail('INVALID_ITEM');
-    for (const name of Object.keys(input).sort()) {
-      if (!breakpoints.some((bp) => bp.name === name))
-        issue(issues, 'UNKNOWN_BREAKPOINT', undefined, name);
-    }
-    for (const { name, cols } of breakpoints) {
-      if (Object.hasOwn(input, name))
-        authored[name] = normalize(
-          (input as ResponsiveLayouts)[name]!,
-          { ...options, cols },
-          issues,
-          name,
-        );
-    }
-    if (Object.keys(authored).length === 0)
-      authored[active.name] = EMPTY_LAYOUT;
-  }
+  const array = Array.isArray(input);
+  if (!array && !record(input)) fail('INVALID_ITEM');
+  const entries: [string, Layout][] = array
+    ? [[active.name, input]]
+    : Object.entries(input);
+  const sources = Object.fromEntries(
+    entries.map(([name, items]) => [name, { items }]),
+  );
+  const authored = Object.assign(
+    draft(previous),
+    transferLayouts(sources, breakpoints, options, issues),
+  );
+  if (!Object.keys(authored).length) authored[active.name] = EMPTY_LAYOUT;
   reconcile(authored, breakpoints, options, issues);
   return authored;
 }
@@ -220,7 +207,8 @@ export function transferLayout(
   options: GridOptions,
   issues: NormalizeIssue[],
 ): Layout {
-  if (source.cols !== cols) issue(issues, 'COLS_MISMATCH', undefined, name);
+  if (source.cols !== undefined && source.cols !== cols)
+    issue(issues, 'COLS_MISMATCH', undefined, name);
   return normalize(
     source.items,
     { ...options, cols },

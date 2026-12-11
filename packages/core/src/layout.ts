@@ -10,7 +10,6 @@ import type {
   LayoutItemInput,
   NormalizeIssue,
   NormalizeIssueCode,
-  ResizeHandle,
   SerializedItem,
 } from './types.js';
 
@@ -464,33 +463,27 @@ export function resizeTarget(
     : Object.freeze({ ...item, x, y, w, h });
 }
 
-function hops(
-  layout: Layout,
+function pinHops(
+  colliders: Layout,
+  fixed: LayoutItem[],
   origin: LayoutItem,
   target: LayoutItem,
   horizontal: boolean,
 ): LayoutItem[] {
-  const fixed: LayoutItem[] = [];
-  const colliders: LayoutItem[] = [];
-  for (const item of layout) {
-    if (item.id === origin.id) continue;
-    (overlaps(item, target) ? colliders : fixed).push(item);
-  }
-  const accepted = [target];
+  const pinned = [target];
+  fixed.push(target);
   for (const item of colliders) {
     if (horizontal ? origin.x >= item.x : origin.y >= item.y) continue;
     const x = horizontal ? target.x - item.w : item.x;
     const y = horizontal ? item.y : target.y - item.h;
     if (x < 0 || y < 0) continue;
     const candidate = place(item, x, y);
-    if (
-      !fixed.some((other) => overlaps(other, candidate)) &&
-      !accepted.some((other) => overlaps(other, candidate))
-    ) {
-      accepted.push(candidate);
+    if (!fixed.some((other) => overlaps(other, candidate))) {
+      fixed.push(candidate);
+      pinned.push(candidate);
     }
   }
-  return accepted;
+  return pinned;
 }
 
 export function applyTarget(
@@ -506,21 +499,20 @@ export function applyTarget(
       blocker?: LayoutItem;
     } {
   const { preventCollision, cols, compact, maxRows } = config;
-  let blocker: LayoutItem | undefined;
+  const fixed: LayoutItem[] = [];
+  const colliders: LayoutItem[] = [];
   for (const item of layout) {
-    if (
-      item.id === target.id ||
-      (!item.static && !preventCollision) ||
-      !overlaps(item, target)
-    )
-      continue;
-    if (item.static) return { reason: 'static', blocker: item };
-    blocker ??= item;
+    if (item.id === target.id) continue;
+    if (overlaps(item, target)) {
+      if (item.static) return { reason: 'static', blocker: item };
+      colliders.push(item);
+    } else if (hopOrigin) fixed.push(item);
   }
-  if (blocker) return { reason: 'occupied', blocker };
+  if (preventCollision && colliders.length)
+    return { reason: 'occupied', blocker: colliders[0]! };
   const pinned =
-    !preventCollision && hopOrigin
-      ? hops(layout, hopOrigin, target, compact === 'horizontal')
+    hopOrigin && colliders.length
+      ? pinHops(colliders, fixed, hopOrigin, target, compact === 'horizontal')
       : [target];
   const settled = reflow(layout, cols, compact, pinned, false);
   const result = compactLayout(settled, cols, compact);
@@ -530,15 +522,4 @@ export function applyTarget(
   )
     return { reason: 'maxRows' };
   return { layout: result };
-}
-
-export function logicalHandle(
-  handle: ResizeHandle,
-  rtl: boolean,
-): ResizeHandle {
-  return rtl
-    ? (handle.replace(/[ew]/, (edge) =>
-        edge === 'e' ? 'w' : 'e',
-      ) as ResizeHandle)
-    : handle;
 }

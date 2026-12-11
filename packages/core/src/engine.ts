@@ -90,7 +90,7 @@ export function createGrid(
   let session: Session | null = null;
   let destroyed = false;
   const listeners = new Set<Listener>();
-  const pending: (GridEvent | null)[] = [];
+  const pending: GridEvent[] = [];
   let dispatching = false;
   let before: Entry[] = [];
   let after: Entry[] = [];
@@ -118,27 +118,62 @@ export function createGrid(
   }
   snapshot = snapshotFor(0);
 
-  function publish(events: GridEvent[], teardown = false): void {
+  function publish(
+    reason?: ChangeReason,
+    end?: Extract<GridEvent, { type: 'interactionEnd' }>,
+    normalized?: NormalizeIssue[],
+    forceLayout = false,
+    interactionEvent?: GridEvent,
+  ): void {
+    const previous = snapshot;
+    const canUndo = before.length > 0;
+    const canRedo = after.length > 0;
+    const historyChanged =
+      canUndo !== previous.canUndo || canRedo !== previous.canRedo;
+    const metricsChanged = metrics !== previous.metrics;
+    const optionsChanged = config !== previous.options;
+    const breakpointChanged = active.name !== previous.breakpoint;
+    const layoutChanged = layout !== previous.layout;
     if (
-      layout !== snapshot.layout ||
-      (session?.snapshot ?? null) !== snapshot.interaction ||
-      active.name !== snapshot.breakpoint ||
-      metrics !== snapshot.metrics ||
-      config !== snapshot.options ||
-      before.length > 0 !== snapshot.canUndo ||
-      after.length > 0 !== snapshot.canRedo
+      layoutChanged ||
+      optionsChanged ||
+      breakpointChanged ||
+      metricsChanged ||
+      historyChanged ||
+      (session?.snapshot ?? null) !== previous.interaction
     ) {
-      snapshot = snapshotFor(snapshot.version + 1);
+      snapshot = snapshotFor(previous.version + 1);
     }
-    for (const event of events) pending.push(Object.freeze(event));
-    if (teardown) pending.push(null);
-    if (dispatching || pending.length === 0) return;
+    function emit(event: GridEvent): void {
+      pending.push(Object.freeze(event));
+    }
+    if (end?.reason === 'interrupted') emit(end);
+    if (optionsChanged)
+      emit({
+        type: 'optionsChange',
+        options: config,
+        previous: previous.options,
+      });
+    if (breakpointChanged)
+      emit({
+        type: 'breakpointChange',
+        breakpoint: active.name,
+        previous: previous.breakpoint,
+        cols: active.cols,
+      });
+    if (reason && (layoutChanged || forceLayout))
+      emit(layoutEvent(previous.layout, reason, end?.committed === true));
+    if (metricsChanged) emit({ type: 'metricsChange', metrics });
+    if (historyChanged) emit({ type: 'historyChange', canUndo, canRedo });
+    if (normalized) {
+      issues = Object.freeze(normalized);
+      if (issues.length) emit({ type: 'normalize', issues });
+    }
+    if (end && end.reason !== 'interrupted') emit(end);
+    if (interactionEvent) emit(interactionEvent);
+    if (dispatching) return;
     dispatching = true;
     for (const event of pending) {
-      if (event === null) {
-        listeners.clear();
-        continue;
-      }
       for (const listener of [...listeners]) {
         if (!listeners.has(listener)) continue;
         try {
@@ -151,6 +186,7 @@ export function createGrid(
       }
     }
     pending.length = 0;
+    if (destroyed) listeners.clear();
     dispatching = false;
   }
 
@@ -177,35 +213,24 @@ export function createGrid(
     }
   }
 
-  function historyEvent(events: GridEvent[]): void {
-    const canUndo = before.length > 0;
-    const canRedo = after.length > 0;
-    if (canUndo !== snapshot.canUndo || canRedo !== snapshot.canRedo)
-      events.push({ type: 'historyChange', canUndo, canRedo });
-  }
-
-  function interrupt(events: GridEvent[]): void {
+  function closeInteraction(reason: 'commit' | 'cancel' | 'interrupted') {
     if (!session) return;
-    events.push({
-      type: 'interactionEnd',
-      interaction: session.snapshot,
-      committed: false,
-      reason: 'interrupted',
-    });
+    const interaction = session.snapshot;
     session = null;
-  }
-
-  function reportIssues(events: GridEvent[], next: NormalizeIssue[]): void {
-    issues = next.length ? Object.freeze(next) : EMPTY_ISSUES;
-    if (issues.length) events.push({ type: 'normalize', issues });
+    return {
+      type: 'interactionEnd',
+      interaction,
+      committed: reason === 'commit',
+      reason,
+    } as const;
   }
 
   function layoutEvent(
-    events: GridEvent[],
+    oldLayout: Layout,
     reason: ChangeReason,
-    fromInteraction = false,
-  ): void {
-    const previous = new Map(snapshot.layout.map((item) => [item.id, item]));
+    fromInteraction: boolean,
+  ): GridEvent {
+    const previous = new Map(oldLayout.map((item) => [item.id, item]));
     const current = new Set<string>();
     const changedIds: string[] = [];
     const addedIds: string[] = [];
@@ -214,10 +239,10 @@ export function createGrid(
       if (!previous.has(item.id)) addedIds.push(item.id);
       if (previous.get(item.id) !== item) changedIds.push(item.id);
     }
-    const removedIds = snapshot.layout
+    const removedIds = oldLayout
       .filter(({ id }) => !current.has(id))
       .map(({ id }) => id);
-    events.push({
+    return {
       type: 'layoutChange',
       reason,
       layout,
@@ -227,7 +252,7 @@ export function createGrid(
       changedIds: Object.freeze(changedIds),
       addedIds: Object.freeze(addedIds),
       removedIds: Object.freeze(removedIds),
-    });
+    };
   }
 
   function selectVisible(): void {
@@ -239,30 +264,53 @@ export function createGrid(
 
   function configure(
     next: GridOptions,
-    list: readonly (typeof active)[],
-    bp: typeof active,
     width: number,
-    events: GridEvent[],
     notices?: NormalizeIssue[],
   ): void {
-    if (next !== config)
-      events.push({ type: 'optionsChange', options: next, previous: config });
-    const previous = active.name;
+    const previous = config;
+    const old = active;
+    const breakpointsChanged =
+      next.cols !== config.cols || next.breakpoints !== config.breakpoints;
+    const reflow =
+      breakpointsChanged ||
+      next.compact !== config.compact ||
+      next.preventCollision !== config.preventCollision ||
+      next.maxRows !== config.maxRows;
+    const list = breakpointsChanged ? orderedBreakpoints(next) : breakpoints;
+    const bp =
+      breakpointsChanged || width !== metrics.containerWidth
+        ? activeBreakpoint(list, width, next.initialBreakpoint)
+        : active;
+    if (reflow) {
+      const sources = Object.fromEntries(
+        breakpoints.flatMap(({ name, cols }) =>
+          authored[name] ? [[name, { cols, items: authored[name]! }]] : [],
+        ),
+      );
+      const mapped = transferLayouts(sources, list, next, notices!);
+      if (!Object.keys(mapped).length) {
+        mapped[bp.name] = transferLayout(
+          { cols: old.cols, items: layout },
+          bp.name,
+          bp.cols,
+          next,
+          notices!,
+        );
+      }
+      authored = authoredMap(mapped, list, authored);
+      clear();
+    }
+    const end =
+      reflow ||
+      bp.name !== old.name ||
+      (previous.draggable && !next.draggable) ||
+      (previous.resizable && !next.resizable)
+        ? closeInteraction('interrupted')
+        : undefined;
     config = next;
     breakpoints = list;
     active = bp;
-    if (active.name !== previous) {
-      interrupt(events);
-      events.push({
-        type: 'breakpointChange',
-        breakpoint: active.name,
-        previous,
-        cols: active.cols,
-      });
-    }
-    if (notices || active.name !== previous) selectVisible();
-    if (layout !== snapshot.layout)
-      layoutEvent(events, notices ? 'options' : 'breakpoint');
+    if (reflow || old.name !== active.name) selectVisible();
     const { rowHeight, gap, dir } = config;
     if (
       width !== metrics.containerWidth ||
@@ -279,43 +327,32 @@ export function createGrid(
         gap,
         dir,
       });
-      events.push({ type: 'metricsChange', metrics });
     }
-    if (notices) {
-      trim();
-      historyEvent(events);
-      reportIssues(events, notices);
-    }
-    publish(events);
+    trim();
+    publish(notices ? 'options' : 'breakpoint', end, notices);
   }
 
   function change(
     next: ResponsiveLayouts,
     reason: ChangeReason,
-    events: GridEvent[],
     history: boolean,
-    fromInteraction = false,
   ): void {
-    const previous = authored;
-    authored = next;
-    selectVisible();
     if (history && config.historyLimit) {
-      before.push({ before: previous, after: authored, reason });
+      before.push({ before: authored, after: next, reason });
       after = [];
       trim();
     }
-    layoutEvent(events, reason, fromInteraction);
-    historyEvent(events);
+    authored = next;
+    selectVisible();
   }
 
   function forActive(
     next: Layout,
-    added = false,
-    notices: NormalizeIssue[] = [],
+    inserted?: NormalizeIssue[],
   ): ResponsiveLayouts {
     const map = draft(authored);
     map[active.name] = shareLayout(next, layout);
-    if (added) reconcile(map, breakpoints, config, notices, false);
+    if (inserted) reconcile(map, breakpoints, config, inserted, false);
     return authoredMap(map, breakpoints, authored);
   }
 
@@ -325,14 +362,12 @@ export function createGrid(
     history = true,
     notices?: NormalizeIssue[],
   ): boolean {
-    const events: GridEvent[] = [];
-    const changed = result !== authored;
-    if (changed) {
-      interrupt(events);
-      change(result, reason, events, history);
-    }
-    if (notices) reportIssues(events, notices);
-    publish(events);
+    const restoring = reason === 'restore';
+    const changed = result !== authored || restoring;
+    const end = changed ? closeInteraction('interrupted') : undefined;
+    if (restoring) clear();
+    if (changed) change(result, reason, history);
+    publish(reason, end, notices, changed);
     return changed;
   }
 
@@ -429,18 +464,13 @@ export function createGrid(
   }
 
   function travel(undo: boolean): boolean {
-    const events: GridEvent[] = [];
-    interrupt(events);
+    const end = closeInteraction('interrupted');
     const entry = (undo ? before : after).pop();
     if (entry) {
       (undo ? after : before).push(entry);
-      authored = undo ? entry.before : entry.after;
-      selectVisible();
-      if (layout !== snapshot.layout)
-        layoutEvent(events, undo ? 'undo' : 'redo');
-      historyEvent(events);
+      change(undo ? entry.before : entry.after, undo ? 'undo' : 'redo', false);
     }
-    publish(events);
+    publish(undo ? 'undo' : 'redo', end);
     return !!entry;
   }
 
@@ -462,76 +492,12 @@ export function createGrid(
 
     setOptions: alive((patch) => {
       const next = mergeOptions(patch, config);
-      if (next === config) {
-        issues = EMPTY_ISSUES;
-        return;
-      }
-      const events: GridEvent[] = [];
-      const notices: NormalizeIssue[] = [];
-      const layoutOptions =
-        next.cols !== config.cols ||
-        next.breakpoints !== config.breakpoints ||
-        next.compact !== config.compact ||
-        next.preventCollision !== config.preventCollision ||
-        next.maxRows !== config.maxRows;
-      const newBreakpoints =
-        next.breakpoints !== config.breakpoints || next.cols !== config.cols
-          ? orderedBreakpoints(next)
-          : breakpoints;
-      const newActive =
-        newBreakpoints === breakpoints
-          ? active
-          : activeBreakpoint(
-              newBreakpoints,
-              metrics.containerWidth,
-              next.initialBreakpoint,
-            );
-      if (layoutOptions) {
-        const sources = Object.fromEntries(
-          breakpoints
-            .filter(({ name }) => authored[name])
-            .map(({ name, cols }) => [name, { cols, items: authored[name]! }]),
-        );
-        const mapped = transferLayouts(sources, newBreakpoints, next, notices);
-        if (Object.keys(mapped).length === 0) {
-          mapped[newActive.name] = transferLayout(
-            { cols: active.cols, items: layout },
-            newActive.name,
-            newActive.cols,
-            next,
-            notices,
-          );
-        }
-        authored = authoredMap(mapped, newBreakpoints, authored);
-        clear();
-      }
-      if (
-        layoutOptions ||
-        (config.draggable && !next.draggable) ||
-        (config.resizable && !next.resizable)
-      )
-        interrupt(events);
-      configure(
-        next,
-        newBreakpoints,
-        newActive,
-        metrics.containerWidth,
-        events,
-        notices,
-      );
+      if (next === config) issues = EMPTY_ISSUES;
+      else configure(next, metrics.containerWidth, []);
     }),
-
     setContainerWidth: alive((width) => {
       if (!Number.isFinite(width) || width < 0) fail('INVALID_ARGUMENT');
-      if (width && width !== metrics.containerWidth) {
-        configure(
-          config,
-          breakpoints,
-          activeBreakpoint(breakpoints, width, config.initialBreakpoint),
-          width,
-          [],
-        );
-      }
+      if (width && width !== metrics.containerWidth) configure(config, width);
     }),
 
     setLayout: alive((input, opts) => {
@@ -585,7 +551,7 @@ export function createGrid(
       if (!result.layout)
         fail('NO_SPACE', { reason: result.reason, id: target.id });
       const item = findItem(result.layout, target.id)!;
-      mutation(forActive(result.layout, true, notices), 'add', true, notices);
+      mutation(forActive(result.layout, notices), 'add', true, notices);
       return item;
     }),
 
@@ -611,7 +577,10 @@ export function createGrid(
       if (session) fail('INTERACTION_ACTIVE');
       session = begin(start, layout, config, metrics);
       if (!session) return false;
-      publish([{ type: 'interactionStart', interaction: session.snapshot }]);
+      publish(undefined, undefined, undefined, false, {
+        type: 'interactionStart',
+        interaction: session.snapshot,
+      });
       return true;
     }),
 
@@ -621,9 +590,13 @@ export function createGrid(
       const result = update(session, input, layout, config, metrics);
       const next = session.snapshot;
       publish(
+        undefined,
+        undefined,
+        undefined,
+        false,
         result.changed || previous.rect !== next.rect
-          ? [{ type: 'interactionUpdate', interaction: next }]
-          : [],
+          ? { type: 'interactionUpdate', interaction: next }
+          : undefined,
       );
       return result;
     }),
@@ -637,29 +610,22 @@ export function createGrid(
         committed &&
         session.preview !== layout &&
         shareLayout(session.preview, layout) !== layout;
-      const events: GridEvent[] = [];
       const next = committed
-        ? forActive(session.preview, interaction.kind === 'drop')
+        ? forActive(
+            session.preview,
+            interaction.kind === 'drop' ? [] : undefined,
+          )
         : authored;
-      session = null;
-      if (changed) {
-        const reason = interaction.kind === 'drag' ? 'move' : interaction.kind;
-        change(next, reason, events, true, true);
-      } else {
-        authored = next;
-      }
-      events.push({
-        type: 'interactionEnd',
-        interaction,
-        committed,
-        reason: committed ? 'commit' : 'cancel',
-      });
+      const end = closeInteraction(committed ? 'commit' : 'cancel');
+      const reason = interaction.kind === 'drag' ? 'move' : interaction.kind;
+      if (changed) change(next, reason, true);
+      else authored = next;
       const result = Object.freeze({
         committed,
         changed,
         item: committed ? findItem(layout, item.id)! : null,
       });
-      publish(events);
+      publish(changed ? reason : undefined, end);
       return result;
     }),
 
@@ -673,12 +639,7 @@ export function createGrid(
         breakpoints,
         authored,
       );
-      const events: GridEvent[] = [];
-      interrupt(events);
-      clear();
-      change(next, 'restore', events, false);
-      reportIssues(events, notices);
-      publish(events);
+      mutation(next, 'restore', false, notices);
     }),
     undo: alive(() => travel(true)),
     redo: alive(() => travel(false)),
@@ -686,9 +647,7 @@ export function createGrid(
     canRedo: alive(() => snapshot.canRedo),
     clearHistory: alive(() => {
       clear();
-      const events: GridEvent[] = [];
-      historyEvent(events);
-      publish(events);
+      publish();
     }),
 
     subscribe: alive((callback) => {
@@ -701,10 +660,8 @@ export function createGrid(
     }),
     destroy() {
       if (destroyed) return;
-      const events: GridEvent[] = [];
-      interrupt(events);
       destroyed = true;
-      publish(events, true);
+      publish(undefined, closeInteraction('interrupted'));
     },
   };
 }
