@@ -11,10 +11,10 @@ _Last updated: 2026-12-11 (evening)_
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
 | G2 grid-core | Codex High (+ Codex review) | 🟡 In progress | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
-| G3 Design | Claude Opus | 🟡 In progress | `docs/g3-design` (worktree `g3-design`) | 🚦 Gate after (delegated to Coordinator). |
+| G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
 | G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
-| G5 CLI + registry build | Codex Medium | 🟡 In progress | `feat/g5-cli` (worktree `g5-cli`) | Fixture items until G4 lands. |
+| G5 CLI + registry build | Codex Medium | 🟡 PR #1: review fixes pushed, re-review in progress | `feat/g5-cli` | Review 1: 2 blockers + 5 should-fix → fixed in 1d3ae85. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
 | G7 Release | Codex + Codex review | ⏳ Blocked by G5b, G6 | `chore/g7-release` | 🚦 npm account/org by owner. |
@@ -41,12 +41,14 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-11 | G0 gate passed: all 19 recommendations in `docs/spec/OPEN_QUESTIONS.md` accepted as written. Codex account = the single Orca-managed Codex account. | Coordinator (delegated) |
 | 2026-12-11 | G1 builds directly on `main` (initial commit, no remote yet). From G2 on: one branch/worktree per task, PR into `main`, CI must pass. Coordinator commits only `PROGRESS.md` directly to `main`. | Coordinator |
 | 2026-12-11 | Follow-up for G5/G7: root `engines.node` is `^24` (dev toolchain); published packages (esp. CLI) must declare `>=20`. | Coordinator |
+| 2026-12-11 | G3 gate passed. D1 AnalogJS for Angular islands (G6 starts with a spike; Angular Elements fallback). D2 per-breakpoint SSR positioning → v2. D3 GSAP core, lazy, landing only. D4 accept theme/DOM contract additions T1–T6 (THEME.md §5) — G4a/G4b must implement them. D5 /blocks = one v1 dashboard block + item index. D6 label "Reset layout". | Coordinator (delegated) |
+| 2026-12-11 | G6 polish notes from G3 specimen: hero headline→body gap too tight; hero static widget and "Screen reader" widget have large empty areas; button still reads "Reset" (→ "Reset layout"). | Coordinator |
 
 ## Open questions (ask at next gate)
 
 1. ~~Codex account #1~~ resolved (single managed account).
 2. ~~G0 open questions Q1–Q19~~ resolved (all recommendations accepted).
-3. Angular islands on the Astro site: AnalogJS vs Angular Elements — to decide in G3/G6 (proposal expected from G3).
+3. ~~Angular islands~~ resolved: AnalogJS (D1), spike first in G6.
 
 ## Active dispatches
 
@@ -55,5 +57,6 @@ _Last updated: 2026-12-11 (evening)_
 | G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
 | G2 | `ctx_23d7b3f2e46d` (task `task_8414298df2de`) | codex / gpt-6.2-sol, high | 2026-12-11 |
-| G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) | claude / claude-opus-5-5, high | 2026-12-11 |
+| G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
+| Review PR #1 | `ctx_33cfcb0710cb` (task `task_3673a3b4ebf2`) | codex / gpt-6.2-sol, high | 2026-12-11 |
