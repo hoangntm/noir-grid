@@ -9,7 +9,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command:
-      'pnpm --filter @noir-ui/grid-web preview --host 127.0.0.1 --port 4321 --strictPort',
+      'pnpm --filter @noir-ui/grid-web preview --host 127.0.0.1 --port 4321 --ignore-lock',
     url: baseURL,
   },
 });
