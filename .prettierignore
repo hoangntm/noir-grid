@@ -1,0 +1,12 @@
+**/dist/
+**/.astro/
+**/.angular/
+**/.turbo/
+**/.wrangler/
+**/coverage/
+playwright-report/
+test-results/
+pnpm-lock.yaml
+MASTER_PROMPT.md
+PROGRESS.md
+docs/spec/

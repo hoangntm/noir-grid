@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="An accessible, open-source dashboard grid for React and Angular."
+    />
+    <title>noir-grid — Coming soon</title>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <span class="wordmark">noir-grid</span>
+        <span class="status">Pre-alpha</span>
+      </header>
+      <main>
+        <div class="intro">
+          <h1>Coming soon</h1>
+          <p>
+            An accessible, open-source dashboard grid for React and Angular.
+          </p>
+          <a href="https://github.com/hoangntm/noir-grid">
+            View source on GitHub
+          </a>
+        </div>
+        <div class="diagram" aria-hidden="true">
+          <span class="tile tile-wide"></span>
+          <span class="tile tile-tall"></span>
+          <span class="tile tile-active"></span>
+          <span class="tile tile-small"></span>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
+
+<style>
+  :global(html) {
+    color-scheme: light dark;
+    --paper: #f5f6f3;
+    --ink: #202522;
+    --muted: #4e5a53;
+    --rule: #bac4bb;
+    --grid: #d5dfd5;
+    --tile: #e8eee7;
+    --accent: #3156a3;
+    --accent-fill: #dde8ff;
+    --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(html) {
+      --paper: #161b19;
+      --ink: #eef3ed;
+      --muted: #b4c2b8;
+      --rule: #485951;
+      --grid: #2c3832;
+      --tile: #212d27;
+      --accent: #a8bfff;
+      --accent-fill: #263653;
+    }
+  }
+
+  :global(body) {
+    margin: 0;
+    min-block-size: 100svh;
+    display: grid;
+    place-items: center;
+  }
+
+  :global(::selection) {
+    color: var(--ink);
+    background: var(--accent-fill);
+  }
+
+  .sheet {
+    inline-size: min(70rem, calc(100% - 2 * clamp(1rem, 5vw, 4rem)));
+    margin-block: 1.5rem;
+    border: 1px solid var(--rule);
+  }
+
+  header {
+    min-block-size: 3.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+    border-block-end: 1px solid var(--rule);
+    font: 0.875rem/1.4 var(--mono);
+  }
+
+  .wordmark {
+    font-weight: 700;
+  }
+
+  .status {
+    color: var(--muted);
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .intro {
+    align-self: center;
+    padding: clamp(2rem, 5vw, 4.25rem) clamp(1.25rem, 4vw, 3rem);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.75rem, 6.1vw, 5.5rem);
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  p {
+    max-inline-size: 29ch;
+    margin: 1.25rem 0 1.75rem;
+    color: var(--muted);
+    font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+    line-height: 1.45;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: var(--accent);
+    font: 0.875rem/1.4 var(--mono);
+    text-underline-offset: 0.3em;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0.25rem;
+  }
+
+  .diagram {
+    display: grid;
+    grid-template: repeat(6, 1fr) / repeat(6, 1fr);
+    min-block-size: 20rem;
+    aspect-ratio: 6 / 5;
+    border-inline-start: 1px solid var(--rule);
+    background-image:
+      linear-gradient(to right, transparent calc(100% - 1px), var(--grid) 0),
+      linear-gradient(to bottom, transparent calc(100% - 1px), var(--grid) 0);
+    background-size: calc(100% / 6) calc(100% / 6);
+  }
+
+  .tile {
+    margin: -1px 0 0 -1px;
+    border: 1px solid var(--rule);
+    background: var(--tile);
+  }
+
+  .tile-wide {
+    grid-area: 2 / 2 / 3 / 5;
+  }
+
+  .tile-tall {
+    grid-area: 2 / 5 / 5 / 6;
+  }
+
+  .tile-active {
+    position: relative;
+    grid-area: 3 / 2 / 5 / 4;
+    border-color: var(--accent);
+    background: var(--accent-fill);
+  }
+
+  .tile-active::before,
+  .tile-active::after {
+    position: absolute;
+    inline-size: 5px;
+    block-size: 5px;
+    border: 1px solid var(--accent);
+    background: var(--paper);
+    content: '';
+  }
+
+  .tile-active::before {
+    inset: -4px auto auto -4px;
+  }
+
+  .tile-active::after {
+    inset: auto -4px -4px auto;
+  }
+
+  .tile-small {
+    grid-area: 5 / 4 / 6 / 6;
+  }
+
+  @media (max-width: 42rem) {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .diagram {
+      min-block-size: 0;
+      aspect-ratio: 2 / 1;
+      border-block-start: 1px solid var(--rule);
+      border-inline-start: 0;
+    }
+  }
+</style>

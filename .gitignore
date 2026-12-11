@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.turbo/
+.astro/
+.angular/
+coverage/
+playwright-report/
+test-results/
+playwright/.cache/
+.wrangler/
+.env*
+.dev.vars*
+*.log
+*.tsbuildinfo
+.DS_Store

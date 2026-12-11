@@ -1,0 +1,20 @@
+{
+  "name": "noir-grid-web",
+  "account_id": "14c5643f1393d5d037e8bf0c19c05218",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+  },
+  "routes": [
+    {
+      "pattern": "grid.noir.io.vn",
+      "custom_domain": true,
+    },
+    {
+      "pattern": "grid.hoangntm.cv",
+      "custom_domain": true,
+    },
+  ],
+}

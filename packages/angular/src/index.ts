@@ -1,0 +1,1 @@
+export { NoirGridPlaceholder } from './placeholder';
