@@ -37,7 +37,7 @@ import { UiResizeHandles } from '@/registry/angular/resize-handle/resize-handle'
             aria-hidden="true"
             class="pointer-events-none absolute end-1 bottom-1 bg-(--grid-item-bg) px-1 font-mono text-xs text-(--grid-accent)"
           >
-            @if (item.active()?.blocked) {
+            @if (itemHost?.blocked()) {
               blocked
             } @else {
               x:{{ rect.x }} y:{{ rect.y }} · w:{{ rect.w }} h:{{ rect.h }}
@@ -53,5 +53,6 @@ import { UiResizeHandles } from '@/registry/angular/resize-handle/resize-handle'
 })
 export class UiWidgetCard {
   readonly title = input.required<string>();
-  protected readonly item = inject(UiGridItem, { optional: true })?.gridItem;
+  protected readonly itemHost = inject(UiGridItem, { optional: true });
+  protected readonly item = this.itemHost?.gridItem;
 }

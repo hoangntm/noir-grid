@@ -18,7 +18,7 @@ import type {
   LayoutItemInput,
   ResponsiveLayouts,
 } from '@noir-ui/grid-angular';
-import { UiGrid } from '@/registry/angular/grid/grid';
+import { UiGrid, UiGridItemTemplate } from '@/registry/angular/grid/grid';
 import { UiGridItem } from '@/registry/angular/grid-item/grid-item';
 import { injectLayoutPersist } from '@/registry/angular/layout-persist/layout-persist';
 import { UiToolbox, UiToolboxItem } from '@/registry/angular/toolbox/toolbox';
@@ -41,7 +41,14 @@ const names: Record<string, string> = {
   selector: 'ui-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiGrid, UiGridItem, UiToolbox, UiToolboxItem, UiWidgetCard],
+  imports: [
+    UiGrid,
+    UiGridItem,
+    UiGridItemTemplate,
+    UiToolbox,
+    UiToolboxItem,
+    UiWidgetCard,
+  ],
   host: { class: 'block' },
   template: `
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -90,7 +97,7 @@ const names: Record<string, string> = {
       [layouts]="initial"
       (keydown)="historyKey($event)"
     >
-      @for (item of dashboard.grid.layout(); track item.id) {
+      <ng-template uiGridItem let-item>
         <ui-grid-item [id]="item.id" [label]="title(item)" handle>
           <ui-widget-card [title]="title(item)">
             @switch (item.id) {
@@ -117,7 +124,7 @@ const names: Record<string, string> = {
             }
           </ui-widget-card>
         </ui-grid-item>
-      }
+      </ng-template>
     </ui-grid>
   `,
   styles: `
@@ -181,7 +188,9 @@ export class UiDashboard {
     const grid = this.grid()!.grid;
     if (grid.engine.removeItem(item.id)) {
       grid.announce(
-        grid.templates().removed(announcementContext(item, this.title(item))),
+        grid
+          .announcementTemplates()
+          .removed(announcementContext(item, this.title(item))),
       );
     }
   }

@@ -1,20 +1,41 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Directive,
+  TemplateRef,
   ViewEncapsulation,
   booleanAttribute,
+  contentChild,
   inject,
   input,
 } from '@angular/core';
 import { NoirGridA11y, NoirGridDirective } from '@noir-ui/grid-angular';
+import type { LayoutItem } from '@noir-ui/grid-angular';
 import { UiGridPlaceholder } from '@/registry/angular/grid-placeholder/grid-placeholder';
+
+interface ItemContext {
+  $implicit: LayoutItem;
+}
+
+@Directive({ selector: 'ng-template[uiGridItem]', standalone: true })
+export class UiGridItemTemplate {
+  readonly template = inject<TemplateRef<ItemContext>>(TemplateRef);
+
+  static ngTemplateContextGuard(
+    _directive: UiGridItemTemplate,
+    context: unknown,
+  ): context is ItemContext {
+    return context !== null;
+  }
+}
 
 @Component({
   selector: 'ui-grid',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [NoirGridA11y, UiGridPlaceholder],
+  imports: [NgTemplateOutlet, NoirGridA11y, UiGridPlaceholder],
   hostDirectives: [
     {
       directive: NoirGridDirective,
@@ -43,7 +64,14 @@ import { UiGridPlaceholder } from '@/registry/angular/grid-placeholder/grid-plac
     '[class]': 'classes()',
   },
   template: `
-    <ng-content />
+    @if (itemTemplate(); as itemTemplate) {
+      @for (item of grid.layout(); track item.id) {
+        <ng-container
+          [ngTemplateOutlet]="itemTemplate.template"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+      }
+    }
     @if (showPlaceholder()) {
       <ui-grid-placeholder />
     }
@@ -69,6 +97,14 @@ import { UiGridPlaceholder } from '@/registry/angular/grid-placeholder/grid-plac
     ui-grid[data-grid-blocked='true']:has([data-grid-floating='true']) {
       cursor: not-allowed;
     }
+    body:has(ui-grid[data-grid-pointer-dragging='true']) {
+      cursor: grabbing;
+    }
+    body:has(
+      ui-grid[data-grid-pointer-dragging='true'][data-grid-blocked='true']
+    ) {
+      cursor: not-allowed;
+    }
     ui-grid[data-grid-blocked='true']
       [data-grid-floating='true']
       :is([data-grid-drag-handle], [data-grid-resize-handle]) {
@@ -80,4 +116,5 @@ export class UiGrid {
   readonly showPlaceholder = input(true, { transform: booleanAttribute });
   readonly classes = input('');
   readonly grid = inject(NoirGridDirective);
+  protected readonly itemTemplate = contentChild(UiGridItemTemplate);
 }

@@ -114,18 +114,20 @@ Same items, names, types, `registryDependencies` structure (with `/r/angular/` U
 
 | Item | Files → `target` | `dependencies` | Exports (selector) |
 |---|---|---|---|
-| `grid` | `grid/grid.ts` → `@components/noir-grid/grid.ts` | `@noir-ui/grid-angular@AV` | `UiGrid` (`ui-grid`; `hostDirectives: NoirGridDirective` with all inputs/models/outputs forwarded; renders placeholder + live region) |
+| `grid` | `grid/grid.ts` → `@components/noir-grid/grid.ts` | `@noir-ui/grid-angular@AV` | `UiGrid` (`ui-grid`; forwards the grid directive inputs, models and outputs; renders widgets in committed reading order, the placeholder and live region), `UiGridItemTemplate` (`ng-template[uiGridItem]`; implicit context is the committed `LayoutItem`) |
 | `grid-item` | `grid-item/grid-item.ts` → `@components/noir-grid/grid-item.ts` | `@noir-ui/grid-angular@AV` | `UiGridItem` (`ui-grid-item`; `hostDirectives: NoirGridItemDirective`, input `id` aliased) |
 | `drag-handle` | `drag-handle/drag-handle.ts` → `@components/noir-grid/drag-handle.ts` | `@noir-ui/grid-angular@AV` | `UiDragHandle` (`button[uiDragHandle]`; `hostDirectives: NoirDragHandleDirective`) |
 | `resize-handle` | `resize-handle/resize-handle.ts` → `@components/noir-grid/resize-handle.ts` | `@noir-ui/grid-angular@AV` | `UiResizeHandle` (`ui-resize-handle`, input `handle`), `UiResizeHandles` |
 | `grid-placeholder` | `grid-placeholder/grid-placeholder.ts` → `@components/noir-grid/grid-placeholder.ts` | `@noir-ui/grid-angular@AV` | `UiGridPlaceholder` (`ui-grid-placeholder`) |
 | `widget-card` | `widget-card/widget-card.ts` → `@components/noir-grid/widget-card.ts` | — | `UiWidgetCard` (`ui-widget-card`, input `title`, content projection) |
-| `toolbox` | `toolbox/toolbox.ts` → `@components/noir-grid/toolbox.ts` | `@noir-ui/grid-angular@AV` | `UiToolbox`, `UiToolboxItem` (`[noirDropSource]`) |
+| `toolbox` | `toolbox/toolbox.ts` → `@components/noir-grid/toolbox.ts` | `@noir-ui/grid-angular@AV` | `UiToolbox` (`ui-toolbox`), `UiToolboxItem` (`button[uiToolboxItem]`; aliases `noirDropSource` to `uiToolboxItem`, `noirDropSourceGrid` to `grid`, and `noirDropSourceLabel` to `label`; forwards `dropped`) |
 | `layout-persist` | `layout-persist/layout-persist.ts` → `@components/noir-grid/layout-persist.ts` | `@noir-ui/grid-angular@AV` | `injectLayoutPersist(grid: NoirGridDirective, opts)`: same options and behaviour as React; storage touched only in `afterNextRender` |
 | `dashboard` | `dashboard/dashboard.ts` → `@components/noir-grid/dashboard.ts` | `@noir-ui/grid-angular@AV` | `UiDashboard` (`ui-dashboard`) |
 | `grid-theme` | none | — | identical `cssVars`/`css` to React |
 
 The Angular `type` values match React (`registry:component`, `registry:hook` for layout-persist, `registry:block` for dashboard, `registry:theme`). The fields that matter for Angular are `meta.framework: "angular"` and `meta.angular: ">=20.0.0"` (§7).
+
+Pass one `<ng-template uiGridItem let-item>` to `UiGrid`. The grid instantiates it in committed reading order and tracks each widget by ID. Use `[id]="item.id"` on the rendered `ui-grid-item` so its directive can apply preview geometry during interactions.
 
 ### 4.3 Example manifest entry (source form)
 

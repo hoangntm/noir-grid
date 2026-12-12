@@ -45,6 +45,7 @@ test('drags and resizes the widget with the pointer', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText(
     'Dropped Activity at column 2, row 2, 4 by 2.',
   );
+  await expect(page.locator('body')).toHaveCSS('cursor', 'auto');
   expect((await bounds(activity(page))).x).toBeGreaterThan(initial.x + 60);
   await drag(page, resize(page), 108, 0);
   await expect(page.getByRole('status')).toHaveText(
@@ -68,14 +69,44 @@ test('moves, resizes and restores focus with the keyboard', async ({
   await expect(page.getByRole('status')).toHaveText(
     /Activity resized to 5 by 2/,
   );
+  const readingOrder = () =>
+    grid(page)
+      .locator('[data-grid-item]')
+      .evaluateAll((items) =>
+        items.map((item) => item.getAttribute('data-grid-id')),
+      );
+  expect(await readingOrder()).toEqual(['activity', 'notes', 'reference']);
   await page.keyboard.press('Enter');
   await expect(move(page)).toBeFocused();
   await expect(page.getByRole('status')).toHaveText(
     /Dropped Activity .* 5 by 2/,
   );
+  await expect.poll(readingOrder).toEqual(['activity', 'reference', 'notes']);
 });
 
-test('places a widget and resizes it with clicks', async ({ page }) => {
+test('cancels a keyboard lift after tabbing through and out of a widget', async ({
+  page,
+}) => {
+  await openDashboard(page);
+  const notes = page.getByRole('button', { name: 'Move Notes', exact: true });
+  await notes.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Remove Notes' }),
+  ).toBeFocused();
+  await expect(notes).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await expect(notes).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Cancelled. Notes returned to column 6, row 1.',
+  );
+});
+
+test('commits a tap-to-place move with Enter and resizes with clicks', async ({
+  page,
+}) => {
   await openDashboard(page);
   const box = await bounds(grid(page));
   const pitch = (box.width + 16) / 12;
@@ -85,8 +116,12 @@ test('places a widget and resizes it with clicks', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText(
     /Activity, column 2, row 2, 4 by 2/,
   );
-  await move(page).click();
+  await expect(move(page)).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(activity(page)).toHaveAttribute('data-lifted', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Dropped Activity at column 2, row 2, 4 by 2.',
+  );
   await resize(page).click();
   await page.mouse.click(box.x + 5.5 * pitch, box.y + 180);
   await expect(page.getByRole('status')).toHaveText(
@@ -127,6 +162,7 @@ test('announces a blocked keyboard step and clears it on Escape', async ({
   );
   await expect(grid(page)).toHaveAttribute('data-grid-blocked', 'true');
   await expect(activity(page)).toHaveAttribute('data-blocked', 'true');
+  await expect(activity(page)).toContainText('blocked');
   await expect(grid(page).locator('[data-grid-placeholder]')).toHaveAttribute(
     'data-blocked',
     'true',
@@ -136,6 +172,70 @@ test('announces a blocked keyboard step and clears it on Escape', async ({
   await expect(page.getByRole('status')).toHaveText(
     'Cancelled. Activity returned to column 1, row 1.',
   );
+});
+
+test('animates only transforms and honors reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openDashboard(page);
+  await expect(grid(page)).toHaveAttribute('data-grid-transitions', 'true');
+  await expect(activity(page)).toHaveCSS('transition-property', 'transform');
+  await expect(activity(page)).toHaveCSS('transition-duration', '0.18s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(activity(page)).toHaveCSS('transition-duration', '0s');
+});
+
+test('styles pointer drag and resize, showing blocked hatching in forced colors', async ({
+  page,
+}) => {
+  await openDashboard(page);
+  const harness = async (target: Locator) => {
+    const { x, y, width, height } = await bounds(target);
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y + height / 2 + 12);
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const shadow =
+    'rgba(17, 20, 24, 0.04) 0px 1px 0px 0px, rgba(17, 20, 24, 0.22) 0px 12px 32px -8px';
+  const start = await harness(move(page));
+  await expect(activity(page)).toHaveAttribute('data-dragging', 'true');
+  await expect(activity(page)).toHaveCSS('box-shadow', shadow);
+  await expect(move(page)).toHaveCSS('cursor', 'grabbing');
+  await expect(page.locator('body')).toHaveCSS('cursor', 'grabbing');
+
+  await page.mouse.move(start.x, start.y + 216);
+  await expect(activity(page)).toHaveAttribute('data-blocked', 'true');
+  await expect(activity(page)).toHaveCSS('border-top-color', 'rgb(75, 83, 92)');
+  await expect(activity(page)).toHaveCSS('border-top-style', 'dashed');
+  await expect(move(page)).toHaveCSS('cursor', 'not-allowed');
+  await expect(page.locator('body')).toHaveCSS('cursor', 'not-allowed');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect
+    .poll(() =>
+      activity(page).evaluate((element) => {
+        const hatch = getComputedStyle(element, '::before');
+        return {
+          image: hatch.backgroundImage,
+          adjust: hatch.forcedColorAdjust,
+        };
+      }),
+    )
+    .toEqual({
+      image: expect.stringMatching(
+        /repeating-linear-gradient.*GrayText|repeating-linear-gradient.*rgb\(/i,
+      ),
+      adjust: 'none',
+    });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('body')).toHaveCSS('cursor', 'auto');
+  await expect(move(page)).toHaveCSS('cursor', 'grab');
+
+  await page.emulateMedia({ forcedColors: 'none' });
+  await harness(resize(page));
+  await expect(activity(page)).toHaveAttribute('data-resizing', 'true');
+  await expect(activity(page)).toHaveCSS('box-shadow', shadow);
+  await page.mouse.up();
 });
 
 test('switches breakpoints and retains the authored desktop layout', async ({
