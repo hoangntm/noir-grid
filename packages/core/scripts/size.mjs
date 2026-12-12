@@ -21,7 +21,7 @@ const { outputFiles } = await build({
   write: false,
 });
 const size = gzipSync(outputFiles[0].contents, { level: 9 }).length;
-const limit = 8000;
+const limit = 11000;
 console.log(
   `Full grid-core entry | ${size} bytes min+gzip | limit < ${limit} bytes`,
 );

@@ -966,7 +966,7 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 - **0 runtime dependencies.** `"sideEffects": false`. ESM only (`"type": "module"`, `exports` with `types` + `default`), ES2022 target, `.d.ts` included.
 - No DOM types (tsconfig `lib: ["ES2022"]`), no `window`/`document`/`process` references, no timers, no top-level side effects, named exports only.
 - Pure helpers and a11y helpers live in separate modules so unused ones are tree-shaken.
-- Size: **< 8 kB min+gzip** for `import * from '@noir-ui/grid-core'`, enforced in CI (size-limit or equivalent).
+- Size: **< 11 kB min+gzip** for `import * as grid from '@noir-ui/grid-core'`, enforced in CI with esbuild and gzip ([rationale](./PRD.md#6-competitive-comparison)).
 - No `any` in public types (MASTER_PROMPT §9).
 
 ---

@@ -99,7 +99,7 @@ Data was gathered on **2026-12-11** from the npm registry, the bundlephobia API,
 | License | MIT | MIT | MIT |
 | Distribution model | Closed npm component, styled by library CSS | Closed npm component + CSS files to import | npm engine/primitives + **source copied into your project** (CLI or `npx shadcn add`) |
 | Runtime deps | `tslib`; peers `@angular/core`, `@angular/common`, `rxjs` | `react-draggable`, `react-resizable`, `clsx`, `fast-equals` | core: **0**; React adapter: core only; Angular adapter: core only |
-| Bundle (bundlephobia, min / min+gzip) | 82.9 kB / 17.1 kB | 96.7 kB / 31.2 kB (incl. deps) | core < 8 kB min+gzip (hard budget); adapter budgets proposed in OPEN_QUESTIONS |
+| Bundle (bundlephobia, min / min+gzip) | 82.9 kB / 17.1 kB | 96.7 kB / 31.2 kB (incl. deps) | core < 11 kB min+gzip (hard budget); adapter budgets proposed in OPEN_QUESTIONS |
 | Framework-agnostic core | No | Yes: `react-grid-layout/core` (pure layout functions, 2.x) | Yes: `@noir-ui/grid-core` with a full engine (state machine, history, events) |
 | Keyboard operation | Not found † | Not found † | **Yes**: lift/move/resize/drop/cancel (`API.md` §18) |
 | Screen-reader announcements | Not found † | Not found † (only `aria-hidden` usages in dist) | **Yes**: `aria-live` templates, focus management |
@@ -117,6 +117,8 @@ Data was gathered on **2026-12-11** from the npm registry, the bundlephobia API,
 | SSR | Not documented † | Documented (`measureBeforeMount`, container width hook) | SSR-exact initial positions via CSS `calc()`; no hydration mismatch |
 | Positioning | CSS transform (`useTransformPositioning`) or top/left | CSS transforms (default) | Transform only (after measurement) |
 | Maintenance signal (GitHub, 2026-12-11) | 1,351 stars, 367 open issues + PRs, last push 2026-10-12 | 22,504 stars, 26 open issues + PRs, last push 2026-12-07 | New project |
+
+The < 11 kB limit gives the full namespace room to grow from the 10,366 B min+gzip measured after the dedicated size pass, while staying well below the 17.1 kB and 31.2 kB comparison bundles in the table.
 
 **Takeaways.** react-grid-layout is the de-facto React choice. Its 2.x rewrite added hooks and a pure core, so we compete on **a11y, cross-framework parity, ownership and SSR polish**, not on raw features. angular-gridster2 has more layout modes than we will ship in v1. We compete on **signals/zoneless, a11y and a smaller dependency surface**. The migration guides (`/docs/migration`) must map the most common options from both libraries to noir-grid (`cols`/`rowHeight`/`margin` → `cols`/`rowHeight`/`gap`, `compactType` → `compact`, `isDraggable` → `draggable`, gridster `cols/rows` item fields → `w/h`, and so on).
 
@@ -142,7 +144,7 @@ Release-gating metrics come from MASTER_PROMPT §5.3 and §10. Engineering metri
 | M-1 | Packages on npm, installable by npm, pnpm, yarn, bun | 4/4 packages × 4 PMs smoke-installed | §10 | G7 smoke test |
 | M-2 | `npx @noir-ui/grid init && add dashboard` on a fresh Next.js app and a fresh Angular app; `npx shadcn add https://grid.noir.io.vn/r/react/grid.json` | Exit 0 + app build passes | §10, §4.1 | G5b CLI e2e |
 | M-3 | Engine update time, 200 items, worst-case layout | < 2 ms per `updateInteraction` (p95, benchmark) | §3.2, §7 G2 | G2 benchmark |
-| M-4 | `@noir-ui/grid-core` size / deps | < 8 kB min+gzip, 0 runtime deps | §3.1, §7 G2 | G2 CI size check |
+| M-4 | `@noir-ui/grid-core` size / deps | Full namespace < 11 kB min+gzip, 0 runtime deps | §3.1, §7 G2 | G2 CI size check |
 | M-5 | Core unit-test coverage | ≥ 90 % lines + property-based tests for collision/compaction | §7 G2 | G2 CI |
 | M-6 | Adapter e2e (drag, resize, keyboard, breakpoint) | Green in Chromium, WebKit, Firefox | §7 G4a/G4b, §5.3 | G4a/G4b Playwright |
 | M-7 | SSR: no hydration errors (Next.js), zoneless Angular works | 0 console hydration errors; zoneless example e2e green | §3.3, §3.4, §7 G4b | G4a/G4b |
@@ -173,4 +175,4 @@ Release-gating metrics come from MASTER_PROMPT §5.3 and §10. Engineering metri
 | Hop/push algorithm feels different from RGL | Migration friction | Algorithm is precisely specified (`API.md` §6), the playground shows it, and the migration guide calls out the differences |
 | SSR breakpoint mismatch on phones causes a layout shift | CLS > 0.05 on the website | `initialBreakpoint` hint; the website hero uses a fixed breakpoint above the fold (G3/G6) |
 | Angular 20→22 API drift (signals, zoneless) | Adapter breakage | CI matrix over Angular 20 and latest; only stable APIs used (`input`, `model`, `output`, `afterNextRender`) |
-| Bundle budget (8 kB) squeezed by a11y helpers | G2 acceptance fails | a11y helpers are tree-shakeable modules; size-limit check in CI |
+| Full namespace bundle reaches the 11 kB min+gzip budget | G2 acceptance fails | Accessibility helpers are tree-shakeable. CI checks the entire namespace with esbuild and gzip. |

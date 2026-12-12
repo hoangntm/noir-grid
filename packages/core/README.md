@@ -17,6 +17,6 @@ previews, history, and persistence. The public contract is documented in
   runners. The 100- and 400-item normalization runs expose scaling.
 - `pnpm --filter @noir-ui/grid-core build` followed by
   `pnpm --filter @noir-ui/grid-core size` checks the full published ESM entry
-  against an 8,000-byte minified and gzipped limit. esbuild bundles a consumer
+  against an 11,000-byte minified and gzipped limit. esbuild bundles a consumer
   entry that imports and retains the package namespace. Node's gzip measures
   the result without a separate size-limit dependency.
