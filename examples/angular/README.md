@@ -15,3 +15,6 @@ or focus it and press Space, then use the arrows to move and Shift with the
 arrows to resize. Press Enter to commit or Escape to cancel.
 
 Run the browser checks with `pnpm e2e:angular`.
+
+After building the workspace libraries, run
+`pnpm --filter @noir-ui/grid-example-angular start` for the development server.

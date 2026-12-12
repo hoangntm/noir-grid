@@ -27,7 +27,10 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": { "buildTarget": "dashboard:build:development" }
+          "options": {
+            "buildTarget": "dashboard:build:development",
+            "prebundle": false
+          }
         }
       }
     }
