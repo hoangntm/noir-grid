@@ -7,6 +7,7 @@ import type {
   StartInteraction,
 } from '@noir-ui/grid-core';
 import type { Runtime } from './grid.js';
+import { hasModifiers } from './dom.js';
 
 function scrollParent(container: HTMLElement): HTMLElement {
   const view = container.ownerDocument.defaultView!;
@@ -174,7 +175,7 @@ export function startPointer<E extends StartInteraction>(
   document.addEventListener(
     'keydown',
     (key) => {
-      if (key.key === 'Escape') {
+      if (key.key === 'Escape' && !hasModifiers(key)) {
         key.preventDefault();
         finish();
       }

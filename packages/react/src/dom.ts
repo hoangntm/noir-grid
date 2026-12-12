@@ -77,12 +77,15 @@ export function findItem(container: HTMLElement, id: string) {
 export const itemRoot = (node: Element | null) =>
   node?.closest<HTMLElement>(itemSelector);
 
+function keyboardTarget(item?: HTMLElement) {
+  if (item?.tabIndex === 0) return item;
+  return item?.querySelector<HTMLElement>(
+    '[data-grid-drag-handle]:enabled:not([tabindex="-1"]), [data-grid-resize-handle]:enabled:not([tabindex="-1"])',
+  );
+}
+
 export function focusItem(container: HTMLElement, id: string) {
-  const item = id ? findItem(container, id) : null;
-  const target =
-    item?.tabIndex === 0
-      ? item
-      : item?.querySelector<HTMLElement>('[data-grid-drag-handle]:enabled');
+  const target = keyboardTarget(findItem(container, id));
   (target ?? container).focus({ preventScroll: true });
   target?.scrollIntoView?.({ block: 'nearest' });
 }
@@ -100,13 +103,31 @@ export function afterRemoval(
     order
       .slice(index + 1)
       .concat(order.slice(0, index).reverse())
-      .find((item) => !removed.includes(item.dataset.gridId!))?.dataset
-      .gridId ?? ''
+      .find(
+        (item) =>
+          !removed.includes(item.dataset.gridId!) && keyboardTarget(item),
+      )?.dataset.gridId ?? ''
   );
 }
 
 export function position({ x, y, w, h }: LayoutItem) {
   return `x:${x} y:${y} · w:${w} h:${h}`;
+}
+
+export function hasModifiers(
+  event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey'>,
+) {
+  return event.altKey || event.ctrlKey || event.metaKey;
+}
+
+export function preventModifiedActivation(
+  event: Pick<
+    KeyboardEvent,
+    'altKey' | 'ctrlKey' | 'metaKey' | 'key' | 'preventDefault'
+  >,
+) {
+  if (hasModifiers(event) && (event.key === ' ' || event.key === 'Enter'))
+    event.preventDefault();
 }
 
 export const hidden: CSSProperties = {

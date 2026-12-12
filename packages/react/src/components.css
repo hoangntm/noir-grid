@@ -35,7 +35,8 @@
 
 .noir-grid:focus-visible,
 .noir-grid-item:focus-visible,
-[data-grid-drag-handle]:focus-visible {
+[data-grid-drag-handle]:focus-visible,
+button[data-grid-resize-handle]:focus-visible {
   outline: 2px solid var(--grid-focus-ring);
   outline-offset: var(--grid-focus-ring-offset);
 }
@@ -126,6 +127,12 @@
   pointer-events: none;
 }
 
+button[data-grid-resize-handle] {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
 :is([data-grid-resize-handle], [data-grid-grip])::after {
   content: '';
   position: absolute;
@@ -195,6 +202,32 @@
   pointer-events: none;
 }
 
+.noir-grid-placeholder:has([data-grid-dimensions])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  block-size: 5px;
+  border-block-start: 1px solid var(--grid-accent);
+  border-inline: 1px solid var(--grid-accent);
+}
+
+.noir-grid-placeholder:has([data-grid-dimensions]) {
+  z-index: var(--grid-z-active);
+}
+
+[data-grid-dimensions] {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  padding-inline: 3px;
+  background: var(--grid-item-bg);
+  color: var(--grid-accent);
+  font: 11px / 1.5 var(--grid-mono, ui-monospace, monospace);
+}
+
 .noir-grid-item[data-grid-position]::after {
   opacity: 0;
 }
@@ -246,6 +279,7 @@
   .noir-grid:focus-visible,
   .noir-grid-item:focus-visible,
   [data-grid-drag-handle]:focus-visible,
+  button[data-grid-resize-handle]:focus-visible,
   .noir-grid-item:is(
     [data-lifted='true'],
     [data-dragging='true'],

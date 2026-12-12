@@ -1,5 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "registry/**",
+    "packages/react/package.json",
+    "packages/angular/package.json",
+    "docs/design/grid-theme.css"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

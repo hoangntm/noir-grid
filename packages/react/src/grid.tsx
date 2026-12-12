@@ -38,6 +38,7 @@ import {
   afterRemoval,
   findItem,
   focusItem,
+  hasModifiers,
   hidden,
   mergeProps,
   place,
@@ -97,7 +98,8 @@ export interface Runtime {
   layoutProp_?: Layout | ResponsiveLayouts;
   emitted_?: Layout | ResponsiveLayouts;
   stop_?: () => void;
-  tap_?: boolean;
+  tap_?: HTMLElement;
+  keyboardResize_?: boolean;
   focus_?: string;
   drop_?: { label: string; source: unknown };
   announce(message: string): void;
@@ -159,7 +161,7 @@ function clickGrid(
   event: MouseEvent<HTMLElement>,
 ) {
   const interaction = engine.getInteraction();
-  if (!runtime.tap_ || !interaction?.placeholder) return;
+  if (!runtime.tap_ || !interaction?.placeholder || hasModifiers(event)) return;
   const { origin, placeholder, handle } = interaction;
   const { left, top } = event.currentTarget.getBoundingClientRect();
   const x = event.clientX - left;
@@ -201,6 +203,7 @@ function clickGrid(
     top: previous.top + dy,
   });
   speakUpdate(runtime, result, placeholder, 'move', visual);
+  runtime.tap_?.focus({ preventScroll: true });
 }
 
 export function useGrid(props: UseGridProps = {}): UseGridReturn {
@@ -258,6 +261,7 @@ export function useGrid(props: UseGridProps = {}): UseGridReturn {
             break;
           case 'interactionStart': {
             const { interaction } = event;
+            runtime.keyboardResize_ = false;
             if (
               interaction.origin &&
               (interaction.source === 'keyboard' || runtime.tap_)
@@ -350,13 +354,7 @@ export function useGrid(props: UseGridProps = {}): UseGridReturn {
       doc.addEventListener(
         'keydown',
         (event) => {
-          if (
-            runtime.tap_ &&
-            event.key === 'Escape' &&
-            !event.altKey &&
-            !event.ctrlKey &&
-            !event.metaKey
-          ) {
+          if (runtime.tap_ && event.key === 'Escape' && !hasModifiers(event)) {
             event.preventDefault();
             engine.endInteraction(false);
           }
@@ -513,10 +511,11 @@ const configKeys = [
 export const GridPlaceholder = forwardRef<
   HTMLDivElement,
   HTMLAttributes<HTMLDivElement>
->(function GridPlaceholder(props, ref) {
-  const { engine, snapshot, interaction } = useGridState();
+>(function GridPlaceholder({ children, ...props }, ref) {
+  const { engine, snapshot, interaction, runtime_: runtime } = useGridState();
   const target = interaction?.placeholder;
   if (!target) return null;
+  const resizing = interaction.kind === 'resize' || runtime.keyboardResize_;
   return (
     <div
       {...mergeProps(
@@ -531,6 +530,14 @@ export const GridPlaceholder = forwardRef<
       data-grid-placeholder=""
       data-grid-position={position(target)}
       data-blocked={String(interaction.blocked)}
-    />
+    >
+      {children}
+      {resizing && (
+        <span
+          data-grid-dimensions=""
+          aria-hidden="true"
+        >{`w:${target.w} h:${target.h}`}</span>
+      )}
+    </div>
   );
 });

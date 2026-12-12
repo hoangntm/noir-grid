@@ -6,6 +6,7 @@ import type {
   PixelRect,
 } from '@noir-ui/grid-core';
 import { useState, type ButtonHTMLAttributes, type PointerEvent } from 'react';
+import { hasModifiers, preventModifiedActivation } from './dom.js';
 import { getRuntime, speak, type UseGridReturn } from './grid.js';
 import { startPointer } from './pointer.js';
 
@@ -83,8 +84,9 @@ export function useDropSource(
       'aria-label': `Add ${name}`,
       style: { touchAction: 'none' },
       onPointerDown: pointerDown,
+      onKeyDown: preventModifiedActivation,
       onClick(event) {
-        if (engine.getInteraction()) return;
+        if (hasModifiers(event) || engine.getInteraction()) return;
         const added = engine.addItem(getItem());
         runtime.focus_ = added.id;
         speak(runtime, 'added', added, { label: label(event.currentTarget) });

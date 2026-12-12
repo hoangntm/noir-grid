@@ -61,7 +61,27 @@ test('pointer drag commits a move while a subthreshold handle click lifts', asyn
 
 test('pointer resize commits the snapped southeast edges', async ({ page }) => {
   const pitch = await desktop(page);
-  await drag(page, resize(page), pitch, 80);
+  const grip = await bounds(resize(page));
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + pitch, y + 80, { steps: 8 });
+  const indicator = page.locator('[data-grid-dimensions]');
+  await expect(indicator).toHaveText('w:5 h:3');
+  await expect(indicator).toHaveAttribute('aria-hidden', 'true');
+  const line = await indicator.evaluate((node) => {
+    const style = getComputedStyle(node.parentElement!, '::before');
+    return [
+      style.borderTopWidth,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+      style.height,
+    ];
+  });
+  expect(line).toEqual(['1px', '1px', '1px', '5px']);
+  await page.mouse.up();
+  await expect(indicator).toHaveCount(0);
   await expect(activity(page)).toHaveAttribute(
     'data-grid-position',
     'x:0 y:0 · w:5 h:3',
@@ -82,6 +102,8 @@ test('Escape cancels a pointer drag even when released on its handle', async ({
   await page.mouse.down();
   await page.mouse.move(x + pitch, y, { steps: 8 });
   await expect(activity(page)).toHaveAttribute('data-dragging', 'true');
+  await page.keyboard.press('Control+Escape');
+  await expect(activity(page)).toHaveAttribute('data-dragging', 'true');
   await page.mouse.move(x, y);
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -93,6 +115,71 @@ test('Escape cancels a pointer drag even when released on its handle', async ({
   await expect(page.getByRole('status')).toHaveText(
     'Cancelled. Activity returned to column 1, row 1.',
   );
+});
+
+test('modified activation keys leave the move handle and toolbox idle', async ({
+  page,
+}) => {
+  await desktop(page);
+  const handle = move(page);
+  await handle.press('Alt+Space');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+  const add = page.getByRole('button', { name: 'Add notes widget' });
+  await add.press('Control+Enter');
+  await expect(grid(page).locator('[data-grid-item]')).toHaveCount(3);
+  await handle.press('Space');
+  await expect(activity(page)).toHaveAttribute('data-lifted', 'true');
+  await page.keyboard.press('Escape');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+});
+
+test('Enter commits a tap-to-place move from the destination click', async ({
+  page,
+}) => {
+  const pitch = await desktop(page);
+  await move(page).click();
+  const board = await bounds(grid(page));
+  await page.mouse.click(board.x + pitch * 3 - 9, board.y + 70);
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:1 y:0 · w:4 h:2',
+  );
+  await expect(page.locator('[data-grid-dimensions]')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(move(page)).toBeFocused();
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Dropped Activity at column 2, row 1, 4 by 2.',
+  );
+});
+
+test('the first Tab cancels a keyboard lift and the second advances to the next widget', async ({
+  page,
+}) => {
+  await desktop(page);
+  await move(page).press('Space');
+  await page.keyboard.press('ArrowRight');
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:1 y:0 · w:4 h:2',
+  );
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Remove Activity' }),
+  ).toBeFocused();
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:0 y:0 · w:4 h:2',
+  );
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Cancelled. Activity returned to column 1, row 1.',
+  );
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Move Release checklist', exact: true }),
+  ).toBeFocused();
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
 });
 
 test('keyboard move, resize, blocked feedback and commit retain focus', async ({
@@ -117,7 +204,9 @@ test('keyboard move, resize, blocked feedback and commit retain focus', async ({
   await expect(page.getByRole('status')).toHaveText(
     'Activity resized to 5 by 2, column 2, row 1.',
   );
+  await expect(page.locator('[data-grid-dimensions]')).toHaveText('w:5 h:2');
   await handle.press('ArrowDown');
+  await expect(page.locator('[data-grid-dimensions]')).toHaveCount(0);
   await handle.press('Enter');
   await expect(handle).toBeFocused();
   await expect(grid(page).locator('[data-grid-item]').first()).toHaveAttribute(
@@ -198,6 +287,101 @@ test('a container breakpoint change preserves the authored layout and DOM order'
     'data-grid-position',
     'x:1 y:0 · w:4 h:2',
   );
+});
+
+test('a breakpoint crossing cancels an active drag and releases capture', async ({
+  page,
+}) => {
+  const pitch = await desktop(page);
+  const handle = await bounds(move(page));
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + pitch, y, { steps: 8 });
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:1 y:0 · w:4 h:2',
+  );
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(grid(page)).toHaveAttribute('data-grid-breakpoint', 'sm');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Cancelled. Activity returned to column 1, row 1.',
+  );
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(grid(page)).toHaveAttribute('data-grid-breakpoint', 'lg');
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:0 y:0 · w:4 h:2',
+  );
+  await drag(page, move(page), pitch, 0);
+  await expect(activity(page)).toHaveAttribute(
+    'data-grid-position',
+    'x:1 y:0 · w:4 h:2',
+  );
+});
+
+const storedItems = [
+  { id: 'activity', x: 0, y: 0, w: 4, h: 2 },
+  { id: 'checklist', x: 6, y: 0, w: 6, h: 3, static: true },
+  { id: 'handoff', x: 0, y: 3, w: 5, h: 2 },
+];
+
+async function seedLayout(page: Page, items: typeof storedItems) {
+  await page.addInitScript((layout) => {
+    localStorage.setItem(
+      'noir-grid-dashboard',
+      JSON.stringify({
+        version: 1,
+        layouts: { lg: { cols: 12, items: layout } },
+      }),
+    );
+  }, items);
+}
+
+test('removing a focused widget skips a static neighbor', async ({ page }) => {
+  await seedLayout(page, storedItems);
+  await desktop(page);
+  await expect(page.locator('[data-grid-id="checklist"]')).toHaveAttribute(
+    'data-static',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Remove Activity' }).press('Enter');
+  await expect(activity(page)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Move Handoff', exact: true }),
+  ).toBeFocused();
+});
+
+test('duplicate IDs in browser storage fall back to the default dashboard', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await seedLayout(page, [storedItems[0]!, storedItems[0]!]);
+  await desktop(page);
+  await expect(grid(page).locator('[data-grid-item]')).toHaveCount(3);
+  await move(page).press('Space');
+  await expect(activity(page)).toHaveAttribute('data-lifted', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('all React registry items advertise React 19 compatibility', async ({
+  request,
+}) => {
+  const response = await request.get('/r/react/registry.json');
+  expect(response.ok()).toBe(true);
+  const manifest: { items: { name: string; meta: Record<string, string> }[] } =
+    await response.json();
+  expect(manifest.items).toHaveLength(10);
+  for (const { name, meta } of manifest.items) {
+    expect(meta, name).toMatchObject({ framework: 'react', react: '>=19.0.0' });
+    const item = await request.get(`/r/react/${name}.json`);
+    expect(item.ok()).toBe(true);
+    expect(await item.json()).toMatchObject({ meta });
+  }
 });
 
 test('toolbox, removal, persistence and layout history use their browser entry points', async ({

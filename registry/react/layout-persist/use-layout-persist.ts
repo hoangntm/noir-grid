@@ -51,6 +51,7 @@ export function useLayoutPersist({
           error instanceof SyntaxError ||
           (isGridError(error) &&
             (error.code === 'INVALID_SERIALIZED' ||
+              error.code === 'DUPLICATE_ID' ||
               error.code === 'UNSUPPORTED_VERSION'))
         ))
           throw error;

@@ -20,8 +20,17 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type Ref,
 } from 'react';
-import { itemRoot, mergeProps, pixels, place, position } from './dom.js';
+import {
+  hasModifiers,
+  itemRoot,
+  mergeProps,
+  pixels,
+  place,
+  position,
+  preventModifiedActivation,
+} from './dom.js';
 import {
   DEFAULT_DRAG_CANCEL,
   speak,
@@ -32,6 +41,7 @@ import { startPointer } from './pointer.js';
 
 type DataAttributes = Record<`data-${string}`, string | undefined>;
 type RootProps = HTMLAttributes<HTMLElement> & DataAttributes;
+type ResizeProps = ButtonHTMLAttributes<HTMLElement> & DataAttributes;
 
 export interface UseGridItemOptions {
   handle?: boolean;
@@ -43,8 +53,9 @@ export interface UseGridItemReturn {
   style: CSSProperties;
   rootProps: RootProps;
   dragHandleProps: ButtonHTMLAttributes<HTMLButtonElement> & DataAttributes;
-  getResizeHandleProps(handle: Direction): RootProps;
+  getResizeHandleProps(handle: Direction): ResizeProps;
   resizeHandles: readonly Direction[];
+  keyboardResizeHandle: Direction | undefined;
   isDragging: boolean;
   isResizing: boolean;
   isLifted: boolean;
@@ -101,6 +112,9 @@ export function useGridItem(
     ? (item?.resizeHandles ?? options.resizeHandles)
     : [];
   const rootTarget = !handle && (canDrag || canResize);
+  const locked = !canDrag && !canResize;
+  const keyboardResizeHandle =
+    handle && canResize && !canDrag ? (resizeHandles[0] ?? 'se') : undefined;
   const pointerRect =
     active?.source === 'pointer' && !isLifted ? active.rect : null;
   const style: CSSProperties = item
@@ -113,6 +127,8 @@ export function useGridItem(
 
   function keyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.target !== event.currentTarget || !item) return;
+    if (event.currentTarget.tagName === 'BUTTON')
+      preventModifiedActivation(event);
     const interaction = engine.getInteraction();
     const lifted = interaction?.id === id && interaction.source === 'keyboard';
     if (interaction && !lifted) return;
@@ -125,7 +141,13 @@ export function useGridItem(
     if (event.repeat && command.type !== 'step') return;
     switch (command.type) {
       case 'lift':
-        if (!engine.startInteraction({ kind: 'drag', id, source: 'keyboard' }))
+        if (
+          !engine.startInteraction({
+            kind: !canDrag && canResize ? 'resize' : 'drag',
+            id,
+            source: 'keyboard',
+          })
+        )
           speak(runtime, 'locked', item, { label: name });
         break;
       case 'drop':
@@ -133,7 +155,9 @@ export function useGridItem(
         engine.endInteraction(command.type === 'drop');
         break;
       case 'step': {
-        const { op, direction, dx, dy } = command;
+        const { direction, dx, dy } = command;
+        const op = interaction?.kind === 'resize' ? 'resize' : command.op;
+        runtime.keyboardResize_ = op === 'resize';
         const result = engine.updateInteraction({ type: 'step', op, dx, dy });
         speakUpdate(runtime, result, item, op, direction);
         break;
@@ -143,15 +167,11 @@ export function useGridItem(
 
   function blur(event: FocusEvent<HTMLElement>) {
     const interaction = engine.getInteraction();
-    const root = itemRoot(event.currentTarget);
     if (
+      event.target === event.currentTarget &&
       interaction?.id === id &&
       interaction.source === 'keyboard' &&
-      !runtime.tap_ &&
-      !(
-        event.relatedTarget instanceof Node &&
-        root?.contains(event.relatedTarget)
-      )
+      !runtime.tap_
     )
       engine.endInteraction(false);
   }
@@ -198,7 +218,11 @@ export function useGridItem(
   }
 
   function tap(event: MouseEvent<HTMLElement>, resize?: Direction) {
-    if (resize ? !resizeHandles.includes(resize) : !canDrag) return;
+    if (
+      hasModifiers(event) ||
+      (resize ? !resizeHandles.includes(resize) : !canDrag)
+    )
+      return;
     if (!item) return;
     event.stopPropagation();
     const interaction = engine.getInteraction();
@@ -211,9 +235,9 @@ export function useGridItem(
         engine.endInteraction(true);
       return;
     }
-    runtime.tap_ = true;
+    runtime.tap_ = event.currentTarget;
     if (!engine.startInteraction(interactionRequest('keyboard', resize))) {
-      runtime.tap_ = false;
+      runtime.tap_ = undefined;
       speak(runtime, 'locked', item, { label: name });
     }
   }
@@ -222,6 +246,7 @@ export function useGridItem(
     item,
     style,
     resizeHandles,
+    keyboardResizeHandle,
     isDragging,
     isResizing,
     isLifted,
@@ -232,8 +257,8 @@ export function useGridItem(
       'aria-roledescription': 'widget',
       'aria-label': name,
       'aria-describedby': rootTarget ? ids.instructions : undefined,
-      tabIndex: rootTarget ? 0 : undefined,
-      onKeyDown: handle ? undefined : keyDown,
+      tabIndex: rootTarget ? 0 : locked ? -1 : undefined,
+      onKeyDown: !handle || locked ? keyDown : undefined,
       onPointerDown: handle
         ? undefined
         : (event) => pointerDown(event, undefined, true),
@@ -265,8 +290,15 @@ export function useGridItem(
       style: { touchAction: 'none', cursor: 'grab' },
     },
     getResizeHandleProps(resize) {
+      const keyboardTarget = resize === keyboardResizeHandle;
       return {
-        'aria-hidden': true,
+        type: keyboardTarget ? 'button' : undefined,
+        'aria-hidden': keyboardTarget ? undefined : true,
+        'aria-label': keyboardTarget ? `Resize ${name}` : undefined,
+        'aria-describedby': keyboardTarget ? ids.instructions : undefined,
+        'aria-pressed': keyboardTarget ? isLifted : undefined,
+        onKeyDown: keyboardTarget ? keyDown : undefined,
+        onBlur: keyboardTarget ? blur : undefined,
         onPointerDown: (event) => pointerDown(event, resize),
         onClick: (event) => tap(event, resize),
         'data-grid-resize-handle': resize,
@@ -316,16 +348,24 @@ export const DragHandle = forwardRef<
 });
 
 export const ResizeHandle = forwardRef<
-  HTMLDivElement,
-  { handle?: Direction } & HTMLAttributes<HTMLDivElement>
->(function ResizeHandle({ handle = 'se', ...props }, ref) {
-  const { getResizeHandleProps, resizeHandles } = useGridItemContext();
-  if (!resizeHandles.includes(handle)) return null;
-  const resize = getResizeHandleProps(handle);
+  HTMLElement,
+  { handle?: Direction } & HTMLAttributes<HTMLElement>
+>(function ResizeHandle({ handle, ...props }, ref) {
+  const { getResizeHandleProps, resizeHandles, keyboardResizeHandle } =
+    useGridItemContext();
+  const direction = handle ?? keyboardResizeHandle ?? 'se';
+  if (!resizeHandles.includes(direction) && direction !== keyboardResizeHandle)
+    return null;
+  const { type, ...resize } = getResizeHandleProps(direction);
+  const attributes = mergeProps<RootProps>(resize, props);
+  if (type)
+    return (
+      <button {...attributes} type={type} ref={ref as Ref<HTMLButtonElement>} />
+    );
   return (
     <div
-      {...mergeProps<RootProps>(resize, props)}
-      ref={ref}
+      {...attributes}
+      ref={ref as Ref<HTMLDivElement>}
       aria-hidden="true"
       tabIndex={undefined}
     />

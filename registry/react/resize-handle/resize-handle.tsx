@@ -16,17 +16,26 @@ export function ResizeHandle(
 }
 
 export function ResizeHandles() {
-  const { resizeHandles, isDragging, isLifted, isResizing } =
-    useGridItemContext();
+  const {
+    resizeHandles,
+    keyboardResizeHandle,
+    isDragging,
+    isLifted,
+    isResizing,
+  } = useGridItemContext();
+  const handles =
+    resizeHandles.length || !keyboardResizeHandle
+      ? resizeHandles
+      : [keyboardResizeHandle];
   const active = isDragging || isResizing || isLifted;
   return (
     <>
-      {resizeHandles.map((handle) => (
+      {handles.map((handle) => (
         <ResizeHandle key={handle} handle={handle} />
       ))}
       {active &&
         corners
-          .filter((corner) => !resizeHandles.includes(corner))
+          .filter((corner) => !handles.includes(corner))
           .map((corner) => (
             <span key={corner} aria-hidden="true" data-grid-grip={corner} />
           ))}
