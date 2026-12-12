@@ -12,7 +12,7 @@ _Last updated: 2026-12-11 (evening)_
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
 | G2 grid-core | Codex High (+ Codex review) | ✅ Done — PR #3 merged @ 9b9961d: 111 tests, coverage 99%, bench green, 0 deps, 10,366 B (< 11 kB) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
-| G4a React | Codex High | 🔄 PR #4: all review items + D-G4-1/2/3 fixed, CI green (115 unit, 22 Chromium; React 6,460 B under unified recipe). Codex re-review running | `feat/g4a-react` | |
+| G4a React | Codex High | 🔄 PR #4: re-review (7647211087) 1 blocker (detached keyboard target strands lift) + 2 resize a11y should-fix; G4a fixing. Merges before PR #5 | `feat/g4a-react` | |
 | G4b Angular | Codex High | 🔄 PR #5: re-review (7647101944) found 1 blocker (second drag handle leaves lift active, D-G4-1) + partial B1/S2; G4b fixing (`ctx_4bd795e83543`) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
@@ -60,6 +60,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-12 | PR #3 (G2) merged @ 9b9961d, CI green (run 48943933486). G4a/G4b told to rebase on main. G2 worker released. | Coordinator |
 | 2026-12-12 | PR #4 Codex review (comment 7646911285): 1 blocker (Enter after tap-to-place destination does not commit — same as Angular), 4 should-fix, 2 nits. Shared adapter decisions for both PRs: D-G4-1 a keyboard lift cancels as soon as focus leaves the keyboard target (handle or root), even to another control in the same widget; D-G4-2 resize-only widgets get a keyboard resize lift (whole-item: Space/Enter on root; handle mode: focusable resize handle); D-G4-3 one size recipe for all gates (esbuild bundle+minify, es2022, gzip 9, peers + core external): core < 11,000 B, React < 7,000 B (Q17 had 6 kB under a Terser recipe), Angular < 10,000 B. Spec text edited in PR #4 only. | Coordinator |
 | 2026-12-12 14:08 | Managed Codex account out of credits (reset 18:51) during G4b fixes; Orca relaunched G4a/G4b on `~/.codex` (quota OK). G4b sent continue in the same thread. | Coordinator |
+| 2026-12-12 | Merge order for G4: PR #4 (React) first, then PR #5 rebases and reconciles the 6 overlapping files (ci.yml, API.md, package.json, lockfile, pnpm-workspace, registry/tsconfig). Both adapters must also cancel a lift whose keyboard target is detached, and route pointerless resize-button activation to the keyboard resize lift. | Coordinator |
 
 ## Open questions (ask at next gate)
 
@@ -77,7 +78,7 @@ _Last updated: 2026-12-11 (evening)_
 | G4a | `ctx_451bc154d75d` (task `task_d95a1c09c34d`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G4b | `ctx_d7d7e6a96562` (task `task_f7a2beef8207`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Re-review PR #5~~ (done, released) | `ctx_3a54a46c6215` | codex / gpt-6.2-sol, high | 2026-12-12 |
-| Re-review PR #4 | `ctx_8d4c7db27eb6` (task `task_f5d272106ee3`) | codex / gpt-6.2-sol, high | 2026-12-12 |
+| ~~Re-review PR #4~~ (done, released) | `ctx_8d4c7db27eb6` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #4~~ (done, released) | `ctx_798fa05a0382` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #5~~ (done, released) | `ctx_1eb13be5df2f` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #3~~ (done, released) | `ctx_6801514a3300` (task `task_5778c811454f`; was `ctx_3592200f0b5e`; session 01a26766-69ab-7cc1-b8a4-ae3178ad3715) | codex / gpt-6.2-sol, high | 2026-12-12 |
