@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node finalize-package.mjs",
     "typecheck": "ngc --noEmit -p tsconfig.json"
@@ -12,13 +14,20 @@
     "directory": "dist"
   },
   "peerDependencies": {
-    "@angular/core": ">=20"
+    "@angular/core": ">=20.0.0",
+    "@angular/common": ">=20.0.0"
   },
   "devDependencies": {
     "@angular/compiler": "20.3.36",
     "@angular/compiler-cli": "20.3.36",
     "@angular/core": "20.3.36",
     "ng-packagr": "20.3.2",
-    "tslib": "^2.9.1"
+    "tslib": "^2.9.1",
+    "@angular/common": "20.3.36"
+  },
+  "main": "./dist/fesm2022/noir-ui-grid-angular.mjs",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@noir-ui/grid-core": "workspace:^"
   }
 }

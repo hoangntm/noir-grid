@@ -61,7 +61,14 @@ importers:
         version: 7.5.0(@types/node@24.19.5)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(less@4.9.1)(sass@1.109.0)(yaml@2.9.1)
 
   packages/angular:
+    dependencies:
+      '@noir-ui/grid-core':
+        specifier: workspace:^
+        version: link:../core
     devDependencies:
+      '@angular/common':
+        specifier: 20.3.36
+        version: 20.3.36(@angular/core@20.3.36(@angular/compiler@20.3.36)(rxjs@7.8.2))(rxjs@7.8.2)
       '@angular/compiler':
         specifier: 20.3.36
         version: 20.3.36
@@ -101,6 +108,13 @@ packages:
   '@ampproject/remapping@2.3.0':
     resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
     engines: {node: '>=6.0.0'}
+
+  '@angular/common@20.3.36':
+    resolution: {integrity: sha512-XeVIBQLFkJBOgT7J70iG5SmlfDI/ad1a4iNZupHA3L7ro0YtAhtkpag4/iVvQMl1ZzeEIIp+f41TXjqG0D3bZg==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/core': 20.3.36
+      rxjs: ^6.5.3 || ^7.4.0
 
   '@angular/compiler-cli@20.3.36':
     resolution: {integrity: sha512-SeGYhrFtH5RsGNaOw6UWwRJmEjVMvJ/R8R/Vav4+CXLUiFQmfkWletqv4BwctSETILZcQMyJaeZSUXyb26TV9Q==}
@@ -3573,6 +3587,12 @@ snapshots:
     dependencies:
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
+
+  '@angular/common@20.3.36(@angular/core@20.3.36(@angular/compiler@20.3.36)(rxjs@7.8.2))(rxjs@7.8.2)':
+    dependencies:
+      '@angular/core': 20.3.36(@angular/compiler@20.3.36)(rxjs@7.8.2)
+      rxjs: 7.8.2
+      tslib: 2.9.1
 
   '@angular/compiler-cli@20.3.36(@angular/compiler@20.3.36)(typescript@5.9.3)':
     dependencies:
