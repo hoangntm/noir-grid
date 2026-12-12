@@ -2,5 +2,459 @@
   "$schema": "https://ui.shadcn.com/schema/registry.json",
   "name": "noir-grid-react",
   "homepage": "https://grid.noir.io.vn",
-  "items": []
+  "items": [
+    {
+      "name": "grid",
+      "type": "registry:component",
+      "title": "Grid",
+      "description": "Accessible dashboard grid with items in reading order.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-item.json",
+        "https://grid.noir.io.vn/r/react/grid-placeholder.json",
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "grid/grid.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/grid.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "grid-item",
+      "type": "registry:component",
+      "title": "Grid item",
+      "description": "Styled wrapper for a dashboard widget.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "grid-item/grid-item.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/grid-item.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "drag-handle",
+      "type": "registry:component",
+      "title": "Drag handle",
+      "description": "Native button for lifting and dragging a widget.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "drag-handle/drag-handle.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/drag-handle.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "resize-handle",
+      "type": "registry:component",
+      "title": "Resize handle",
+      "description": "Resize controls for the eight visual directions.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "resize-handle/resize-handle.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/resize-handle.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "grid-placeholder",
+      "type": "registry:component",
+      "title": "Grid placeholder",
+      "description": "Marks the current valid placement while a widget moves.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "grid-placeholder/grid-placeholder.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/grid-placeholder.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "widget-card",
+      "type": "registry:component",
+      "title": "Widget card",
+      "description": "Dashboard widget with a title, drag handle, body and resize handles.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid-item.json",
+        "https://grid.noir.io.vn/r/react/drag-handle.json",
+        "https://grid.noir.io.vn/r/react/resize-handle.json"
+      ],
+      "files": [
+        {
+          "path": "widget-card/widget-card.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/widget-card.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "toolbox",
+      "type": "registry:component",
+      "title": "Toolbox",
+      "description": "Adds widgets by dragging them into the grid or activating a button.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid.json",
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "toolbox/toolbox.tsx",
+          "type": "registry:component",
+          "target": "@components/noir-grid/toolbox.tsx"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "layout-persist",
+      "type": "registry:hook",
+      "title": "Layout persistence",
+      "description": "Saves layouts in browser storage and restores them after hydration.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "files": [
+        {
+          "path": "layout-persist/use-layout-persist.ts",
+          "type": "registry:hook",
+          "target": "@components/noir-grid/use-layout-persist.ts"
+        }
+      ],
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "dashboard",
+      "type": "registry:block",
+      "title": "Dashboard",
+      "description": "Responsive grid with a toolbox, layout history and browser persistence.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "dependencies": ["@noir-ui/grid-react@{{REACT_VERSION}}"],
+      "registryDependencies": [
+        "https://grid.noir.io.vn/r/react/grid.json",
+        "https://grid.noir.io.vn/r/react/widget-card.json",
+        "https://grid.noir.io.vn/r/react/toolbox.json",
+        "https://grid.noir.io.vn/r/react/layout-persist.json",
+        "https://grid.noir.io.vn/r/react/grid-theme.json"
+      ],
+      "files": [
+        {
+          "path": "dashboard/dashboard.tsx",
+          "type": "registry:block",
+          "target": "@components/noir-grid/dashboard.tsx"
+        }
+      ],
+      "categories": ["grid", "dashboard"],
+      "meta": {
+        "framework": "react"
+      }
+    },
+    {
+      "name": "grid-theme",
+      "type": "registry:theme",
+      "title": "Grid theme",
+      "description": "Light and dark theme variables and widget styles.",
+      "author": "noir-grid <https://grid.noir.io.vn>",
+      "categories": ["grid"],
+      "meta": {
+        "framework": "react"
+      },
+      "cssVars": {
+        "theme": {
+          "color-grid-accent": "var(--grid-accent)",
+          "color-grid-line": "var(--grid-line)",
+          "color-grid-item": "var(--grid-item-bg)",
+          "color-grid-item-foreground": "var(--grid-item-fg)",
+          "color-grid-item-border": "var(--grid-item-border)",
+          "color-grid-placeholder": "var(--grid-placeholder-bg)",
+          "color-grid-placeholder-border": "var(--grid-placeholder-border)",
+          "color-grid-focus": "var(--grid-focus-ring)",
+          "radius-grid-item": "var(--grid-item-radius)",
+          "shadow-grid-active": "var(--grid-item-shadow-active)"
+        },
+        "light": {
+          "grid-bg": "transparent",
+          "grid-line": "#dce0e4",
+          "grid-item-bg": "#ffffff",
+          "grid-item-fg": "#111418",
+          "grid-item-border": "#7f8893",
+          "grid-item-radius": "0px",
+          "grid-item-shadow": "none",
+          "grid-item-shadow-active": "0 1px 0 rgb(17 20 24 / 0.04), 0 12px 32px -8px rgb(17 20 24 / 0.22)",
+          "grid-placeholder-bg": "#efe1df",
+          "grid-placeholder-border": "#c8341a",
+          "grid-handle-fg": "#4b535c",
+          "grid-handle-bg-hover": "#e6e9ec",
+          "grid-accent": "#c8341a",
+          "grid-focus-ring": "#c8341a",
+          "grid-focus-ring-offset": "2px",
+          "grid-blocked": "#4b535c",
+          "grid-transition-duration": "180ms",
+          "grid-transition-easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "grid-z-active": "10"
+        },
+        "dark": {
+          "grid-bg": "transparent",
+          "grid-line": "#20262d",
+          "grid-item-bg": "#14181d",
+          "grid-item-fg": "#e9ecef",
+          "grid-item-border": "#5e6873",
+          "grid-item-radius": "0px",
+          "grid-item-shadow": "none",
+          "grid-item-shadow-active": "0 1px 0 rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.7)",
+          "grid-placeholder-bg": "#251919",
+          "grid-placeholder-border": "#ff6b4a",
+          "grid-handle-fg": "#9aa3ad",
+          "grid-handle-bg-hover": "#232931",
+          "grid-accent": "#ff6b4a",
+          "grid-focus-ring": "#ff6b4a",
+          "grid-focus-ring-offset": "2px",
+          "grid-blocked": "#9aa3ad"
+        }
+      },
+      "css": {
+        "@media (prefers-reduced-motion: reduce)": {
+          ":root": {
+            "--grid-transition-duration": "0ms"
+          }
+        },
+        ".noir-grid": {
+          "background": "var(--grid-bg)"
+        },
+        ".noir-grid[data-grid-interacting='true']": {
+          "background-image": "linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)",
+          "background-size": "calc((100% + var(--grid-gap-x)) / var(--grid-cols)) 100%, 100% calc(var(--grid-row-height) + var(--grid-gap-y))"
+        },
+        ".noir-grid-item, .noir-grid-placeholder": {
+          "box-sizing": "border-box",
+          "border-radius": "var(--grid-item-radius)"
+        },
+        ".noir-grid-item": {
+          "background": "var(--grid-item-bg)",
+          "color": "var(--grid-item-fg)",
+          "border": "1px solid var(--grid-item-border)",
+          "box-shadow": "var(--grid-item-shadow)"
+        },
+        ".noir-grid[data-grid-animated='true'] .noir-grid-item": {
+          "transition": "transform var(--grid-transition-duration) var(--grid-transition-easing)"
+        },
+        ".noir-grid[data-grid-animated='true'] .noir-grid-item[data-lifted='true']": {
+          "transition-duration": "min(120ms, var(--grid-transition-duration))"
+        },
+        ".noir-grid:focus-visible, .noir-grid-item:focus-visible, [data-grid-drag-handle]:focus-visible": {
+          "outline": "2px solid var(--grid-focus-ring)",
+          "outline-offset": "var(--grid-focus-ring-offset)"
+        },
+        ".noir-grid-item:is([data-lifted='true'], [data-dragging='true'], [data-resizing='true'])": {
+          "border-color": "var(--grid-accent)",
+          "box-shadow": "var(--grid-item-shadow-active)",
+          "z-index": "var(--grid-z-active)"
+        },
+        ".noir-grid-placeholder": {
+          "background": "var(--grid-placeholder-bg)",
+          "outline": "1px dashed var(--grid-placeholder-border)",
+          "outline-offset": "-1px",
+          "pointer-events": "none"
+        },
+        ".noir-grid-item[data-blocked='true']": {
+          "background-image": "repeating-linear-gradient(135deg, var(--grid-blocked) 0 1px, transparent 1px 6px)",
+          "border-style": "dashed",
+          "border-color": "var(--grid-blocked)"
+        },
+        ".noir-grid[data-grid-blocked='true']": {
+          "cursor": "not-allowed"
+        },
+        ":root:has(.noir-grid-item[data-lifted='false'][data-dragging='true'])": {
+          "cursor": "grabbing"
+        },
+        ":root:has(.noir-grid-item[data-lifted='false'][data-blocked='true'])": {
+          "cursor": "not-allowed"
+        },
+        "[data-grid-drag-handle]": {
+          "inline-size": "24px",
+          "block-size": "24px",
+          "flex": "none",
+          "display": "inline-grid",
+          "place-items": "center",
+          "padding": "0",
+          "color": "var(--grid-handle-fg)",
+          "background": "transparent",
+          "border": "0",
+          "border-radius": "var(--grid-item-radius)"
+        },
+        "[data-grid-drag-handle]:hover": {
+          "background": "var(--grid-handle-bg-hover)",
+          "color": "var(--grid-item-fg)"
+        },
+        "[data-grid-drag-handle][aria-pressed='true']": {
+          "color": "var(--grid-accent)"
+        },
+        "[data-grid-drag-handle]:disabled": {
+          "opacity": "0.4",
+          "cursor": "not-allowed"
+        },
+        "[data-dragging='true'][data-lifted='false'] [data-grid-drag-handle]": {
+          "cursor": "grabbing"
+        },
+        "[data-blocked='true'][data-lifted='false'] [data-grid-drag-handle]": {
+          "cursor": "not-allowed"
+        },
+        "[data-grid-resize-handle], [data-grid-grip]": {
+          "position": "absolute",
+          "inline-size": "24px",
+          "block-size": "24px",
+          "z-index": "1"
+        },
+        "[data-grid-grip]": {
+          "pointer-events": "none"
+        },
+        ":is([data-grid-resize-handle], [data-grid-grip])::after": {
+          "content": "''",
+          "position": "absolute",
+          "inset": "50% auto auto 50%",
+          "inline-size": "7px",
+          "block-size": "7px",
+          "translate": "-50% -50%",
+          "background": "var(--grid-item-bg)",
+          "border": "1px solid var(--grid-handle-fg)",
+          "opacity": "0"
+        },
+        ":is([data-grid-resize-handle], [data-grid-grip]):is([data-grid-resize-handle^='n'], [data-grid-grip^='n'])": {
+          "top": "-12px"
+        },
+        ":is([data-grid-resize-handle], [data-grid-grip]):is([data-grid-resize-handle^='s'], [data-grid-grip^='s'])": {
+          "bottom": "-12px"
+        },
+        ":is([data-grid-resize-handle$='e'], [data-grid-grip$='e'])": {
+          "right": "-12px"
+        },
+        ":is([data-grid-resize-handle$='w'], [data-grid-grip$='w'])": {
+          "left": "-12px"
+        },
+        ":is([data-grid-resize-handle='n'], [data-grid-resize-handle='s'])": {
+          "left": "calc(50% - 12px)"
+        },
+        ":is([data-grid-resize-handle='e'], [data-grid-resize-handle='w'])": {
+          "top": "calc(50% - 12px)"
+        },
+        ".noir-grid-item:is(:hover, :focus-within) [data-grid-resize-handle]::after": {
+          "opacity": "1"
+        },
+        ".noir-grid-item:is([data-lifted='true'], [data-dragging='true'], [data-resizing='true']) :is([data-grid-resize-handle], [data-grid-grip])::after": {
+          "opacity": "1",
+          "border-color": "var(--grid-accent)"
+        },
+        ".noir-grid-item[data-grid-position]::after, .noir-grid-placeholder[data-grid-position]::after": {
+          "content": "attr(data-grid-position)",
+          "position": "absolute",
+          "inset-inline-end": "12px",
+          "inset-block-end": "7px",
+          "background": "var(--grid-item-bg)",
+          "color": "var(--grid-handle-fg)",
+          "padding-inline": "3px",
+          "font": "11px / 1.5 var(--grid-mono, ui-monospace, monospace)",
+          "pointer-events": "none"
+        },
+        ".noir-grid-item[data-grid-position]::after": {
+          "opacity": "0"
+        },
+        ".noir-grid-item[data-static='true'][data-grid-position]::after": {
+          "content": "attr(data-grid-position) ' · static'"
+        },
+        ".noir-grid-item[data-blocked='true'][data-grid-position]::after": {
+          "content": "'blocked'"
+        },
+        ".noir-grid-item:is(:focus-within, [data-lifted='true'], [data-dragging='true'], [data-resizing='true'])::after": {
+          "opacity": "1"
+        },
+        "@media (pointer: fine)": {
+          ".noir-grid-item:hover::after": {
+            "opacity": "1"
+          },
+          ".noir-grid-item:hover:not(:focus-within, [data-lifted='true'], [data-dragging='true'], [data-resizing='true'])::after": {
+            "transition": "opacity 0ms linear min(120ms, var(--grid-transition-duration))"
+          }
+        },
+        "@media (pointer: coarse)": {
+          "[data-grid-resize-handle]::after": {
+            "opacity": "1"
+          }
+        },
+        "@media (forced-colors: active)": {
+          ".noir-grid-item": {
+            "border-color": "CanvasText",
+            "box-shadow": "none"
+          },
+          ".noir-grid:focus-visible, .noir-grid-item:focus-visible, [data-grid-drag-handle]:focus-visible, .noir-grid-item:is([data-lifted='true'], [data-dragging='true'], [data-resizing='true']), .noir-grid-placeholder": {
+            "outline": "2px solid Highlight",
+            "box-shadow": "none"
+          },
+          ".noir-grid-item[data-blocked='true']": {
+            "background-image": "repeating-linear-gradient(135deg, GrayText 0 1px, transparent 1px 6px)",
+            "border-color": "GrayText",
+            "forced-color-adjust": "none",
+            "background-color": "Canvas",
+            "color": "CanvasText"
+          }
+        }
+      }
+    }
+  ]
 }

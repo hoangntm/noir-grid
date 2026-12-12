@@ -1,0 +1,270 @@
+.noir-grid {
+  background: var(--grid-bg);
+}
+
+.noir-grid[data-grid-interacting='true'] {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    calc((100% + var(--grid-gap-x)) / var(--grid-cols)) 100%,
+    100% calc(var(--grid-row-height) + var(--grid-gap-y));
+}
+
+.noir-grid-item,
+.noir-grid-placeholder {
+  box-sizing: border-box;
+  border-radius: var(--grid-item-radius);
+}
+
+.noir-grid-item {
+  background: var(--grid-item-bg);
+  color: var(--grid-item-fg);
+  border: 1px solid var(--grid-item-border);
+  box-shadow: var(--grid-item-shadow);
+}
+
+.noir-grid[data-grid-animated='true'] .noir-grid-item {
+  transition: transform var(--grid-transition-duration)
+    var(--grid-transition-easing);
+}
+
+.noir-grid[data-grid-animated='true'] .noir-grid-item[data-lifted='true'] {
+  transition-duration: min(120ms, var(--grid-transition-duration));
+}
+
+.noir-grid:focus-visible,
+.noir-grid-item:focus-visible,
+[data-grid-drag-handle]:focus-visible {
+  outline: 2px solid var(--grid-focus-ring);
+  outline-offset: var(--grid-focus-ring-offset);
+}
+
+.noir-grid-item:is(
+  [data-lifted='true'],
+  [data-dragging='true'],
+  [data-resizing='true']
+) {
+  border-color: var(--grid-accent);
+  box-shadow: var(--grid-item-shadow-active);
+  z-index: var(--grid-z-active);
+}
+
+.noir-grid-placeholder {
+  background: var(--grid-placeholder-bg);
+  outline: 1px dashed var(--grid-placeholder-border);
+  outline-offset: -1px;
+  pointer-events: none;
+}
+
+.noir-grid-item[data-blocked='true'] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--grid-blocked) 0 1px,
+    transparent 1px 6px
+  );
+  border-style: dashed;
+  border-color: var(--grid-blocked);
+}
+
+.noir-grid[data-grid-blocked='true'] {
+  cursor: not-allowed;
+}
+
+:root:has(.noir-grid-item[data-lifted='false'][data-dragging='true']) {
+  cursor: grabbing;
+}
+
+:root:has(.noir-grid-item[data-lifted='false'][data-blocked='true']) {
+  cursor: not-allowed;
+}
+
+[data-grid-drag-handle] {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  color: var(--grid-handle-fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--grid-item-radius);
+}
+
+[data-grid-drag-handle]:hover {
+  background: var(--grid-handle-bg-hover);
+  color: var(--grid-item-fg);
+}
+
+[data-grid-drag-handle][aria-pressed='true'] {
+  color: var(--grid-accent);
+}
+
+[data-grid-drag-handle]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed !important;
+}
+
+[data-dragging='true'][data-lifted='false'] [data-grid-drag-handle] {
+  cursor: grabbing !important;
+}
+
+[data-blocked='true'][data-lifted='false'] [data-grid-drag-handle] {
+  cursor: not-allowed !important;
+}
+
+[data-grid-resize-handle],
+[data-grid-grip] {
+  position: absolute;
+  inline-size: 24px;
+  block-size: 24px;
+  z-index: 1;
+}
+
+[data-grid-grip] {
+  pointer-events: none;
+}
+
+:is([data-grid-resize-handle], [data-grid-grip])::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 7px;
+  block-size: 7px;
+  translate: -50% -50%;
+  background: var(--grid-item-bg);
+  border: 1px solid var(--grid-handle-fg);
+  opacity: 0;
+}
+
+:is([data-grid-resize-handle], [data-grid-grip]):is(
+  [data-grid-resize-handle^='n'],
+  [data-grid-grip^='n']
+) {
+  top: -12px;
+}
+
+:is([data-grid-resize-handle], [data-grid-grip]):is(
+  [data-grid-resize-handle^='s'],
+  [data-grid-grip^='s']
+) {
+  bottom: -12px;
+}
+
+:is([data-grid-resize-handle$='e'], [data-grid-grip$='e']) {
+  right: -12px;
+}
+
+:is([data-grid-resize-handle$='w'], [data-grid-grip$='w']) {
+  left: -12px;
+}
+
+:is([data-grid-resize-handle='n'], [data-grid-resize-handle='s']) {
+  left: calc(50% - 12px);
+}
+
+:is([data-grid-resize-handle='e'], [data-grid-resize-handle='w']) {
+  top: calc(50% - 12px);
+}
+
+.noir-grid-item:is(:hover, :focus-within) [data-grid-resize-handle]::after {
+  opacity: 1;
+}
+
+.noir-grid-item:is(
+    [data-lifted='true'],
+    [data-dragging='true'],
+    [data-resizing='true']
+  )
+  :is([data-grid-resize-handle], [data-grid-grip])::after {
+  opacity: 1;
+  border-color: var(--grid-accent);
+}
+
+.noir-grid-item[data-grid-position]::after,
+.noir-grid-placeholder[data-grid-position]::after {
+  content: attr(data-grid-position);
+  position: absolute;
+  inset-inline-end: 12px;
+  inset-block-end: 7px;
+  background: var(--grid-item-bg);
+  color: var(--grid-handle-fg);
+  padding-inline: 3px;
+  font: 11px / 1.5 var(--grid-mono, ui-monospace, monospace);
+  pointer-events: none;
+}
+
+.noir-grid-item[data-grid-position]::after {
+  opacity: 0;
+}
+
+.noir-grid-item[data-static='true'][data-grid-position]::after {
+  content: attr(data-grid-position) ' · static';
+}
+
+.noir-grid-item[data-blocked='true'][data-grid-position]::after {
+  content: 'blocked';
+}
+
+.noir-grid-item:is(
+    :focus-within,
+    [data-lifted='true'],
+    [data-dragging='true'],
+    [data-resizing='true']
+  )::after {
+  opacity: 1;
+}
+
+@media (pointer: fine) {
+  .noir-grid-item:hover::after {
+    opacity: 1;
+  }
+
+  .noir-grid-item:hover:not(
+      :focus-within,
+      [data-lifted='true'],
+      [data-dragging='true'],
+      [data-resizing='true']
+    )::after {
+    transition: opacity 0ms linear min(120ms, var(--grid-transition-duration));
+  }
+}
+
+@media (pointer: coarse) {
+  [data-grid-resize-handle]::after {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .noir-grid-item {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .noir-grid:focus-visible,
+  .noir-grid-item:focus-visible,
+  [data-grid-drag-handle]:focus-visible,
+  .noir-grid-item:is(
+    [data-lifted='true'],
+    [data-dragging='true'],
+    [data-resizing='true']
+  ),
+  .noir-grid-placeholder {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .noir-grid-item[data-blocked='true'] {
+    background-image: repeating-linear-gradient(
+      135deg,
+      GrayText 0 1px,
+      transparent 1px 6px
+    );
+    border-color: GrayText;
+    forced-color-adjust: none;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+}

@@ -10,12 +10,13 @@
     "build": "turbo run build --global-deps=registry/** --global-deps=packages/react/package.json --global-deps=packages/angular/package.json",
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "turbo run typecheck && tsc --project tsconfig.json",
+    "typecheck": "turbo run typecheck && tsc --project tsconfig.json && tsc --project registry/tsconfig.json",
     "format": "prettier --write .",
-    "e2e": "pnpm --filter @noir-ui/grid-web build && playwright test",
+    "e2e": "turbo run build --filter=@noir-ui/grid-web --filter=@noir-ui/grid-example-next --global-deps=registry/** --global-deps=packages/react/package.json --global-deps=packages/angular/package.json && playwright test",
     "registry:build": "node registry/build.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.1",
