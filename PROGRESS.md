@@ -10,10 +10,10 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 2ec120a: review fixed, 111 tests + e2e + bench green; only size gate red (10,497 B vs 8,000 B). Dedicated size pass paused: both Codex accounts out until 09:44 +07; auto-resume 09:47 (same thread) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 2ec120a: review fixed, 111 tests + e2e + bench green; only size gate red (10,497 B vs 8,000 B). Dedicated size pass resumed 09:56 (same thread, `ctx_3854f3b04ca5`) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
-| G4a React | Codex High | ⏳ Starts 09:47 on `~/.codex` (after reset), based on `feat/g2-grid-core` (API frozen) | `feat/g4a-react` | |
-| G4b Angular | Codex High | ⏳ Starts 09:47 on `~/.codex` (after reset), based on `feat/g2-grid-core` (API frozen) | `feat/g4b-angular` | |
+| G4a React | Codex High | 🔄 Started 09:56, based on `feat/g2-grid-core` (API frozen) | `feat/g4a-react` | |
+| G4b Angular | Codex High | 🔄 Started 09:56, based on `feat/g2-grid-core` (API frozen) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
@@ -52,6 +52,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-12 | PR #3 Codex API review (comment 7639367511): 4 blockers (namespace size 10,036 B; sparse keyboard step ~1 s; cubic dense normalization; constraint update breaks maxRows), 12 should-fix, 2 nits. Spec questions decided by Coordinator (delegated) as D-G2-1..10: initialBreakpoint applies when idle and unmeasured; E1 issues surface at commit or activation; `blocked`-only change notifies subscribers; E5 narrowed to compaction; size-only updateItem anchors then clamps per §6.3; restore validates the whole envelope then drops unknown breakpoints; keyboard eligibility gated per step; only state-changing calls interrupt; maxRows ceiling enforced on the active layout only; bad start discriminants throw GridError. G2 updates API.md accordingly in PR #3. | Coordinator |
 | 2026-12-12 07:10 | G2 fixed all review items (2ec120a, D-G2-1..10 in API.md, 111 tests, coverage 99%). Size still 10,497 B; createGrid alone 9,463 B. The 8 kB budget is the owner's G2 acceptance criterion (MASTER_PROMPT), so Coordinator did NOT lower it: ordered one dedicated size pass (bundled dist + mangleProps for internal fields, shared freeze/validation helpers, merged placement paths). If it still fails, it goes to Open questions for the owner. G4a/G4b start in parallel from `feat/g2-grid-core` (public API frozen after review) once `~/.codex` resets (09:44), so they don't burn the managed account G2 is using. | Coordinator |
 | 2026-12-12 07:10 | Managed Codex account out of credits during the G2 size pass (dispatch `ctx_3854f3b04ca5`, task `task_8724ab0ac06a`). Both accounts reset 09:44 +07. Session-only cron at 09:47 resumes G2 in the same thread and dispatches G4a/G4b on `~/.codex`. If this Coordinator session is closed, do those steps manually. | Coordinator |
+| 2026-12-12 09:56 | Owner: don't worry about Codex quota; use it freely and just wait out 5h limits. G2 size pass resumed; G4a (`ctx_451bc154d75d`) and G4b (`ctx_d7d7e6a96562`) dispatched in parallel (Codex gpt-6.2-sol high). | Owner / Coordinator |
 
 ## Open questions (ask at next gate)
 
@@ -66,6 +67,8 @@ _Last updated: 2026-12-11 (evening)_
 | G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
 | G2 | `ctx_a1a2558577b7` (task `task_8414298df2de`; was `ctx_6f64e16aa82b`, `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
+| G4a | `ctx_451bc154d75d` (task `task_d95a1c09c34d`) | codex / gpt-6.2-sol, high | 2026-12-12 |
+| G4b | `ctx_d7d7e6a96562` (task `task_f7a2beef8207`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #3~~ (done, released) | `ctx_6801514a3300` (task `task_5778c811454f`; was `ctx_3592200f0b5e`; session 01a26766-69ab-7cc1-b8a4-ae3178ad3715) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
