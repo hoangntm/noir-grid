@@ -55,7 +55,6 @@ export interface LayoutChangeEvent {
 }
 
 interface ItemControl {
-  id(): string;
   name(): string;
   element: HTMLElement;
   keyboardTarget(): HTMLElement;
@@ -94,6 +93,7 @@ const gridIds = new InjectionToken<() => string>('noir-grid ids', {
     '[attr.data-grid-measured]': 'metrics().measured',
     '[attr.data-grid-interacting]': '!!interaction()',
     '[attr.data-grid-blocked]': 'interaction()?.blocked ?? false',
+    '[attr.data-grid-pointer-dragging]': 'pointerDragging()',
     '[attr.data-grid-transitions]': 'transitions()',
     '[style.display]': '"block"',
     '[style.position]': '"relative"',
@@ -154,16 +154,27 @@ export class NoirGridDirective {
   readonly previewItems = computed(
     () => new Map(this.preview().map((item) => [item.id, item])),
   );
-  /** @internal */
-  readonly templates = computed(() => ({
-    ...DEFAULT_ANNOUNCEMENTS,
-    ...this.announcements(),
-  }));
+  /** English defaults merged with the grid's announcement overrides. */
+  readonly announcementTemplates: Signal<Readonly<Announcements>> = computed(
+    () => ({
+      ...DEFAULT_ANNOUNCEMENTS,
+      ...this.announcements(),
+    }),
+  );
 
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly controls = new Set<ItemControl>();
+  private readonly controls = new Map<ItemControl, string>();
+  private readonly controlVersion = signal(0);
+  private readonly owners = computed(() => {
+    this.controlVersion();
+    const owners = new Map<string, ItemControl>();
+    for (const [control, id] of this.controls) {
+      if (!owners.has(id)) owners.set(id, control);
+    }
+    return owners;
+  });
   private instance?: GridEngine;
   private previousLayout: Layout = [];
   private lastOptions?: Partial<GridOptions>;
@@ -172,11 +183,16 @@ export class NoirGridDirective {
   private responsive = false;
   private syncingInputs = false;
   private syncingEvent?: LayoutEvent;
-  private detectedDir?: Direction;
+  private mounted = false;
   private disposePointer?: () => void;
   private pressed?: HTMLElement;
   private suppressClick?: HTMLElement;
   private activeDrop?: DropFeedback;
+
+  protected readonly pointerDragging = computed(() => {
+    const active = this.interaction();
+    return active?.source === 'pointer' && active.kind === 'drag';
+  });
 
   get engine(): GridEngine {
     if (!this.instance) {
@@ -226,9 +242,21 @@ export class NoirGridDirective {
   }
 
   /** @internal */
-  register(control: ItemControl): () => void {
-    this.controls.add(control);
-    return () => this.controls.delete(control);
+  bindItem(control: ItemControl, id: string): void {
+    if (this.controls.get(control) === id) return;
+    this.controls.set(control, id);
+    this.controlVersion.update((version) => version + 1);
+  }
+
+  /** @internal */
+  unbindItem(control: ItemControl): void {
+    if (this.controls.delete(control))
+      this.controlVersion.update((version) => version + 1);
+  }
+
+  /** @internal */
+  ownsItem(control: ItemControl, id: string): boolean {
+    return this.owners().get(id) === control;
   }
 
   /** @internal */
@@ -239,7 +267,9 @@ export class NoirGridDirective {
   ): void {
     const label = this.control(item.id)?.name() ?? `Widget ${item.id}`;
     this.announce(
-      this.templates()[template](announcementContext(item, label, extra)),
+      this.announcementTemplates()[template](
+        announcementContext(item, label, extra),
+      ),
     );
   }
 
@@ -345,6 +375,8 @@ export class NoirGridDirective {
   ): void {
     const engine = this.engine;
     const optionsChanged = options !== this.lastOptions;
+    const detectDirection =
+      this.mounted && !!this.lastOptions?.dir && !options.dir;
     const layoutsChanged = layouts !== this.lastLayouts;
     const itemsChanged = items !== this.lastItems;
     if (layoutsChanged) this.responsive = layouts !== undefined;
@@ -353,8 +385,13 @@ export class NoirGridDirective {
     this.lastLayouts = layouts;
     this.syncingInputs = true;
     try {
-      if (optionsChanged)
-        engine.setOptions({ ...options, dir: options.dir ?? this.detectedDir });
+      if (optionsChanged) engine.setOptions(options);
+      if (detectDirection) {
+        afterNextRender(
+          { read: () => this.readDirection() },
+          { injector: this.injector },
+        );
+      }
       if (this.responsive ? layoutsChanged : itemsChanged || layoutsChanged) {
         engine.setLayout(this.responsive && layouts ? layouts : items, {
           history: false,
@@ -419,7 +456,6 @@ export class NoirGridDirective {
     committed: boolean,
   ): void {
     const { id, kind, origin, placeholder, source, displacedIds } = interaction;
-    const tap = this.tap();
     const drop = this.activeDrop;
     this.tap.set(null);
     this.clearPress();
@@ -429,15 +465,11 @@ export class NoirGridDirective {
         this.speak('dropped', placeholder, { displaced: displacedIds.length });
     } else if (origin) this.speak('cancelled', origin);
 
-    const target = this.control(id)?.keyboardTarget();
-    if (
-      committed &&
-      source === 'keyboard' &&
-      !tap &&
-      target &&
-      this.element.ownerDocument.activeElement === target
-    )
-      this.restoreFocus(id);
+    if (this.mounted && committed && source === 'keyboard') {
+      const target = this.control(id)?.keyboardTarget();
+      if (target && this.element.ownerDocument.activeElement === target)
+        this.restoreFocus(id);
+    }
   }
 
   private reportDrop(item: LayoutItem, feedback?: DropFeedback): void {
@@ -449,13 +481,11 @@ export class NoirGridDirective {
   }
 
   private control(id: string): ItemControl | undefined {
-    for (const control of this.controls)
-      if (control.id() === id) return control;
-    return undefined;
+    return this.owners().get(id);
   }
 
   private focusAfterRemoval(event: LayoutEvent): void {
-    if (!event.removedIds.length) return;
+    if (!this.mounted || !event.removedIds.length) return;
     const focused = this.element.ownerDocument.activeElement;
     const index = this.previousLayout.findIndex(
       ({ id }) =>
@@ -472,6 +502,7 @@ export class NoirGridDirective {
   }
 
   private restoreFocus(id?: string): void {
+    if (!this.mounted) return;
     const original = this.element.ownerDocument.activeElement;
     afterNextRender(
       {
@@ -489,17 +520,23 @@ export class NoirGridDirective {
     );
   }
 
+  private readDirection(): void {
+    if (this.options().dir) return;
+    const element = this.element;
+    const direction =
+      element.ownerDocument.defaultView!.getComputedStyle(element).direction;
+    const dir: Direction = direction === 'rtl' ? 'rtl' : 'ltr';
+    this.engine.setOptions({ dir });
+  }
+
   private mount(): void {
     const element = this.element;
     const doc = element.ownerDocument;
     const view = doc.defaultView!;
     const abort = new AbortController();
     const { signal } = abort;
-    const style = view.getComputedStyle(element);
-    if (!this.options().dir) {
-      this.detectedDir = style.direction === 'rtl' ? 'rtl' : 'ltr';
-      this.engine.setOptions({ dir: this.detectedDir });
-    }
+    this.mounted = true;
+    this.readDirection();
     if (
       isDevMode() &&
       !this.label() &&
@@ -586,6 +623,7 @@ export class NoirGridDirective {
       { signal },
     );
     this.destroyRef.onDestroy(() => {
+      this.mounted = false;
       abort.abort();
       this.clearPress();
       observer?.disconnect();
@@ -608,6 +646,9 @@ export class NoirGridDirective {
         top: y - height / 2,
       });
       const item = result.interaction?.placeholder;
+      this.control(interaction.id)
+        ?.keyboardTarget()
+        .focus({ preventScroll: true });
       if (item && result.changed) this.speak('moved', item);
       else if (result.blocked) {
         const rect = this.engine.toPixels(origin);

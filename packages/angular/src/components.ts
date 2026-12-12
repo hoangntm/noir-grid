@@ -18,7 +18,9 @@ import { NoirGridItemDirective } from './item';
     <div role="status" aria-live="assertive" aria-atomic="true">
       {{ grid.message() }}
     </div>
-    <div [id]="grid.instructionsId">{{ grid.templates().instructions }}</div>
+    <div [id]="grid.instructionsId">
+      {{ grid.announcementTemplates().instructions }}
+    </div>
   `,
   host: {
     style:

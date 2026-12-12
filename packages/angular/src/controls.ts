@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   input,
+  isDevMode,
   output,
   signal,
 } from '@angular/core';
@@ -34,9 +35,8 @@ import { placement } from './position';
     '[attr.tabindex]': 'item.handle() ? null : -1',
     '[attr.data-grid-drag-handle]': '""',
     '[style.touch-action]': '"none"',
-    '[style.cursor]': 'item.draggable() ? "grab" : "not-allowed"',
+    '[style.cursor]': 'cursor()',
     '(keydown)': 'item.key($event, element)',
-    '(blur)': 'item.blur($event)',
     '(click)': 'click($event)',
   },
 })
@@ -44,6 +44,17 @@ export class NoirDragHandleDirective {
   protected readonly item = inject(NoirGridItemDirective);
   protected readonly element =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly cursor = computed(() => {
+    const active = this.item.active();
+    if (
+      !this.item.draggable() ||
+      (active?.source === 'pointer' && active.blocked)
+    )
+      return 'not-allowed';
+    return active?.source === 'pointer' && active.kind === 'drag'
+      ? 'grabbing'
+      : 'grab';
+  });
 
   constructor() {
     this.item.grid.listen((signal) =>
@@ -62,13 +73,13 @@ export class NoirDragHandleDirective {
   }
 
   protected click(event: MouseEvent): void {
+    if (!this.item.draggable()) return;
     const grid = this.item.grid;
     const interaction = grid.engine.getInteraction();
     if (interaction && interaction.id !== this.item.id()) return;
     event.stopPropagation();
     if (interaction?.source === 'keyboard') grid.engine.endInteraction(true);
-    else if (!interaction && this.item.draggable())
-      this.item.lift('drag', undefined, true);
+    else if (!interaction) this.item.lift('drag', undefined, true);
   }
 }
 
@@ -77,6 +88,7 @@ export class NoirDragHandleDirective {
   standalone: true,
   host: {
     'aria-hidden': 'true',
+    '[attr.tabindex]': '-1',
     '[attr.data-grid-resize-handle]': 'handle()',
     '[hidden]': '!enabled()',
     '[style.display]': 'enabled() ? null : "none"',
@@ -98,6 +110,17 @@ export class NoirResizeHandleDirective {
   );
 
   constructor() {
+    if (isDevMode())
+      afterNextRender(() => {
+        if (
+          this.element.matches(
+            'button, a[href], input, select, textarea, summary, [contenteditable]',
+          )
+        )
+          console.warn(
+            'noir-grid: use a non-interactive element for noirResizeHandle.',
+          );
+      });
     this.item.grid.listen((signal) =>
       this.element.addEventListener(
         'pointerdown',
@@ -115,6 +138,7 @@ export class NoirResizeHandleDirective {
   }
 
   protected click(event: MouseEvent): void {
+    if (!this.enabled()) return;
     const grid = this.item.grid;
     const interaction = grid.engine.getInteraction();
     if (
@@ -126,7 +150,7 @@ export class NoirResizeHandleDirective {
       return;
     event.stopPropagation();
     if (interaction) grid.engine.endInteraction(true);
-    else if (this.enabled()) this.item.lift('resize', this.handle(), true);
+    else this.item.lift('resize', this.handle(), true);
   }
 }
 
@@ -166,7 +190,7 @@ export class NoirGridPlaceholderDirective {
   standalone: true,
   host: {
     type: 'button',
-    '[attr.aria-label]': 'label() ? "Add " + label() : null',
+    '[attr.aria-label]': '"Add " + name()',
     '[attr.data-grid-drop-source]': '""',
     '[attr.data-dragging]': 'isDragging()',
     '[style.touch-action]': '"none"',
@@ -180,7 +204,7 @@ export class NoirDropSourceDirective {
   readonly grid = input.required<NoirGridDirective>({
     alias: 'noirDropSourceGrid',
   });
-  readonly label = input<string>(undefined, { alias: 'noirDropSourceLabel' });
+  readonly label = input.required<string>({ alias: 'noirDropSourceLabel' });
   readonly dropped = output<LayoutItem>();
 
   private readonly element =
@@ -190,9 +214,10 @@ export class NoirDropSourceDirective {
   readonly isDragging: Signal<boolean> = computed(
     () => this.previewRect() !== null,
   );
+  protected readonly name = computed(() => this.label().trim() || 'widget');
 
   private readonly feedback = {
-    label: () => this.label() || this.element.textContent?.trim(),
+    label: this.name,
     rect: (value: PixelRect | null) => this.rect.set(value),
     dropped: (item: LayoutItem) => this.dropped.emit(item),
   };

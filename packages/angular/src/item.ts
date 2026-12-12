@@ -5,6 +5,7 @@ import {
   afterNextRender,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   isDevMode,
@@ -43,8 +44,9 @@ const noHandles: readonly ResizeHandle[] = [];
     '[style.z-index]': 'active() ? "var(--grid-z-active, 10)" : null',
     '[style.transition]': 'floating() ? "none" : null',
     '[hidden]': '!item()',
+    '[attr.inert]': 'item() ? null : ""',
     '(keydown)': 'onRootKey($event)',
-    '(blur)': 'onRootBlur($event)',
+    '(focusout)': 'onFocusOut($event)',
   },
 })
 export class NoirGridItemDirective {
@@ -55,13 +57,18 @@ export class NoirGridItemDirective {
   readonly grid = inject(NoirGridDirective);
   /** @internal */
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly ownsItem = computed(() =>
+    this.grid.ownsItem(this, this.id()),
+  );
   readonly item: Signal<LayoutItem | undefined> = computed(() =>
-    this.grid.previewItems().get(this.id()),
+    this.ownsItem() ? this.grid.previewItems().get(this.id()) : undefined,
   );
   /** @internal */
   readonly active = computed(() => {
     const interaction = this.grid.interaction();
-    return interaction?.id === this.id() ? interaction : null;
+    return this.ownsItem() && interaction?.id === this.id()
+      ? interaction
+      : null;
   });
   readonly isDragging: Signal<boolean> = computed(
     () => this.active()?.kind === 'drag',
@@ -76,7 +83,9 @@ export class NoirGridItemDirective {
   );
   readonly isStatic: Signal<boolean> = computed(() => !!this.item()?.static);
   readonly isDisplaced: Signal<boolean> = computed(
-    () => this.grid.interaction()?.displacedIds.includes(this.id()) ?? false,
+    () =>
+      this.ownsItem() &&
+      (this.grid.interaction()?.displacedIds.includes(this.id()) ?? false),
   );
   /** @internal */
   readonly draggable = computed(() => {
@@ -131,7 +140,7 @@ export class NoirGridItemDirective {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(this.grid.register(this));
+    inject(DestroyRef).onDestroy(() => this.grid.unbindItem(this));
     this.grid.listen((signal) =>
       this.element.addEventListener(
         'pointerdown',
@@ -156,11 +165,27 @@ export class NoirGridItemDirective {
         { signal },
       ),
     );
-    if (isDevMode())
+    if (isDevMode()) {
       afterNextRender(() => {
         if (!this.label())
           console.warn(`noir-grid: give widget ${this.id()} a label.`);
       });
+      const bindingIssue = computed(() =>
+        !this.ownsItem() ? 'duplicate' : !this.item() ? 'missing' : null,
+      );
+      effect(() => {
+        const id = this.id();
+        const issue = bindingIssue();
+        if (issue === 'duplicate')
+          console.warn(`noir-grid: duplicate item host for "${id}".`);
+        else if (issue === 'missing')
+          console.warn(`noir-grid: item "${id}" has no layout entry.`);
+      });
+    }
+  }
+
+  ngOnChanges(): void {
+    this.grid.bindItem(this, this.id());
   }
 
   /** @internal */
@@ -176,13 +201,9 @@ export class NoirGridItemDirective {
     if (this.rootIsTarget()) this.key(event, this.element);
   }
 
-  protected onRootBlur(event: FocusEvent): void {
-    if (this.rootIsTarget()) this.blur(event);
-  }
-
   /** @internal */
   key(event: KeyboardEvent, target: HTMLElement): void {
-    if (event.target !== target) return;
+    if (event.target !== target || !this.item()) return;
     const active = this.active();
     if (
       (active && !this.isLifted()) ||
@@ -225,8 +246,7 @@ export class NoirGridItemDirective {
     }
   }
 
-  /** @internal */
-  blur(event: FocusEvent): void {
+  protected onFocusOut(event: FocusEvent): void {
     if (
       this.isLifted() &&
       !this.grid.tap() &&

@@ -1184,6 +1184,7 @@ export class NoirGridDirective {
   readonly interaction: Signal<InteractionSnapshot | null>;
   readonly canUndo: Signal<boolean>;
   readonly canRedo: Signal<boolean>;
+  readonly announcementTemplates: Signal<Readonly<Announcements>>;
   undo(): boolean;
   redo(): boolean;
   announce(message: string): void;
@@ -1210,7 +1211,7 @@ export class NoirGridItemDirective {
 @Directive({ selector: '[noirDragHandle]', standalone: true })       // recommended on <button type="button">
 export class NoirDragHandleDirective {}
 
-@Directive({ selector: '[noirResizeHandle]', standalone: true })
+@Directive({ selector: '[noirResizeHandle]', standalone: true })    // use a non-interactive host, e.g. <div>
 export class NoirResizeHandleDirective {
   readonly handle = input<ResizeHandle, ResizeHandle | ''>('se', {
     alias: 'noirResizeHandle', transform: (v) => (v === '' ? 'se' : v),
@@ -1224,6 +1225,7 @@ export class NoirGridPlaceholderDirective {}
 export class NoirDropSourceDirective {
   readonly item = input.required<LayoutItemInput | (() => LayoutItemInput)>({ alias: 'noirDropSource' });
   readonly grid = input.required<NoirGridDirective>({ alias: 'noirDropSourceGrid' });
+  readonly label = input.required<string>({ alias: 'noirDropSourceLabel' }); // widget name without "Add"
   readonly dropped = output<LayoutItem>();
   readonly isDragging: Signal<boolean>;
   readonly previewRect: Signal<{ left: number; top: number; width: number; height: number } | null>;
@@ -1266,11 +1268,15 @@ Usage:
 
 Note: bind the item id with `[id]="…"`. A static `id="x"` attribute would also set the DOM `id`.
 
+When composing the low-level directives or projecting items into `NoirGrid`, the consumer renders the committed `grid.layout()` in reading order and tracks widgets by ID. The registry's `UiGrid` does this for its item template.
+
 ### 17.4 Behaviour parity
 
 The host attributes, ARIA, `data-*` attributes, CSS classes, pointer behaviour (§16.6), positioning and SSR (§16.5), keyboard (§18) and announcements are **identical** to React. Host bindings implement them. Children are found through DI: `NoirGridItemDirective` injects `NoirGridDirective`, and the handle directives inject `NoirGridItemDirective`.
 
 Sync rules: an `effect()` on `items`/`layouts` calls `engine.setLayout(value)` when the value is not the one the directive last emitted (identity) and not structurally equal. Engine `layoutChange` → `items.set(layout)` and `layouts.set(layouts)` → `layoutChange.emit(...)`.
+
+`announcementTemplates()` combines the English defaults with the grid's `announcements` overrides. Use it with `announce()` when application controls announce actions such as removing a widget. A native toolbox button supplies the widget name through `noirDropSourceLabel` so its accessible name is available during server rendering.
 
 ### 17.5 Zoneless, SSR, performance
 

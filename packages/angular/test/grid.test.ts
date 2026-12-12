@@ -1,45 +1,143 @@
 import '@angular/compiler';
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import {
+  Component,
+  Directive,
+  inject,
+  input,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   BrowserTestingModule,
   platformBrowserTesting,
 } from '@angular/platform-browser/testing';
 import { By } from '@angular/platform-browser';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   NoirDragHandleDirective,
   NoirGrid,
   NoirGridDirective,
   NoirGridItem,
   NoirGridItemDirective,
+  NoirResizeHandleDirective,
 } from '../src/index';
-import type { GridOptions, Layout, ResponsiveLayouts } from '../src/index';
+import type {
+  Announcements,
+  GridOptions,
+  Layout,
+  ResponsiveLayouts,
+} from '../src/index';
+
+type BeforeMount = (
+  grid: NoirGridDirective,
+  item: NoirGridItemDirective,
+) => void;
+
+@Directive({ selector: '[testBeforeMount]' })
+class BeforeMountDirective {
+  readonly testBeforeMount = input<BeforeMount>();
+  private readonly grid = inject(NoirGridDirective);
+  private readonly item = inject(NoirGridItemDirective);
+
+  ngOnInit(): void {
+    this.testBeforeMount()?.(this.grid, this.item);
+  }
+}
 
 @Component({
-  imports: [NoirGrid, NoirGridItem, NoirDragHandleDirective],
+  imports: [
+    NoirGrid,
+    NoirGridItem,
+    NoirDragHandleDirective,
+    NoirResizeHandleDirective,
+  ],
   template: `
     <noir-grid
       label="Workspace"
       [options]="options"
+      [announcements]="announcements"
       [(items)]="items"
       [(layouts)]="layouts"
     >
-      <noir-grid-item [id]="'a'" label="Activity" handle>
-        <button noirDragHandle></button>
-        <input aria-label="Search" />
-      </noir-grid-item>
+      @if (firstId) {
+        <noir-grid-item
+          data-host="first"
+          [id]="firstId"
+          label="Activity"
+          handle
+        >
+          <button noirDragHandle></button>
+          <input aria-label="Search" />
+          @if (interactiveResize) {
+            <button type="button" noirResizeHandle tabindex="0">Resize</button>
+          }
+        </noir-grid-item>
+      }
+      @if (secondId) {
+        <noir-grid-item
+          data-host="second"
+          [id]="secondId"
+          label="Duplicate"
+          handle
+        >
+          <button noirDragHandle></button>
+        </noir-grid-item>
+      }
     </noir-grid>
   `,
 })
 class Host {
   options: Partial<GridOptions> = { cols: 6, compact: 'none' };
+  announcements: Partial<Announcements> = {};
   items: Layout = [{ id: 'a', x: 0, y: 0, w: 2, h: 1 }];
   layouts?: ResponsiveLayouts;
+  firstId: string | null = 'a';
+  secondId?: string;
+  interactiveResize = false;
+}
+
+@Component({
+  imports: [NoirGrid, NoirGridItem, BeforeMountDirective],
+  template: `
+    <noir-grid label="Workspace" [items]="items">
+      <noir-grid-item [id]="'a'" label="Activity">
+        <span [testBeforeMount]="mutate"></span>
+      </noir-grid-item>
+    </noir-grid>
+  `,
+})
+class BeforeMountHost {
+  readonly items: Layout = [{ id: 'a', x: 0, y: 0, w: 2, h: 1 }];
+  readonly mutate: BeforeMount = (grid, item) => {
+    const lookup = vi.spyOn(item, 'keyboardTarget').mockImplementation(() => {
+      throw new Error('Focus lookup before mounting');
+    });
+    Object.defineProperty(grid.element, 'ownerDocument', {
+      configurable: true,
+      get: () => {
+        throw new Error('DOM access before mounting');
+      },
+    });
+    try {
+      grid.engine.startInteraction({
+        kind: 'drag',
+        id: 'a',
+        source: 'keyboard',
+      });
+      grid.engine.endInteraction(true);
+      grid.engine.removeItem('a');
+    } finally {
+      Reflect.deleteProperty(grid.element, 'ownerDocument');
+      lookup.mockRestore();
+    }
+  };
 }
 
 TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+  TestBed.resetTestingModule();
+  vi.restoreAllMocks();
+});
 
 async function setup(configure?: (host: Host) => void) {
   TestBed.configureTestingModule({
@@ -147,12 +245,110 @@ describe('zoneless grid directives', () => {
     button.focus();
     key(button, 'Enter');
     key(button, 'ArrowRight');
-    button.dispatchEvent(new FocusEvent('blur', { relatedTarget: host }));
+    button.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, relatedTarget: host }),
+    );
     await fixture.whenStable();
     expect(grid.interaction()).toBeNull();
     expect(grid.layout()[0]?.x).toBe(0);
     expect(host.querySelector('[role="status"]')?.textContent).toContain(
       'Cancelled.',
+    );
+  });
+
+  test('binds the first host and promotes a duplicate when the owner changes ID or is destroyed', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { fixture, grid, host } = await setup((host) => {
+      host.secondId = 'a';
+    });
+    const first = host.querySelector<HTMLElement>('[data-host=first]')!;
+    const second = host.querySelector<HTMLElement>('[data-host=second]')!;
+    const read = (element: HTMLElement) => ({
+      hidden: element.hidden,
+      inert: element.hasAttribute('inert'),
+    });
+    const render = async () => {
+      fixture.changeDetectorRef.markForCheck();
+      await fixture.whenStable();
+    };
+
+    expect(read(first)).toEqual({ hidden: false, inert: false });
+    expect(read(second)).toEqual({ hidden: true, inert: true });
+    expect(second.querySelector('button')?.disabled).toBe(true);
+    expect(warning).toHaveBeenCalledWith(
+      'noir-grid: duplicate item host for "a".',
+    );
+    expect(key(second.querySelector('button')!, 'Enter').defaultPrevented).toBe(
+      false,
+    );
+    expect(grid.interaction()).toBeNull();
+
+    fixture.componentInstance.firstId = 'missing';
+    await render();
+    expect(read(first)).toEqual({ hidden: true, inert: true });
+    expect(read(second)).toEqual({ hidden: false, inert: false });
+    expect(warning).toHaveBeenCalledWith(
+      'noir-grid: item "missing" has no layout entry.',
+    );
+
+    fixture.componentInstance.firstId = 'a';
+    await render();
+    expect(read(first)).toEqual({ hidden: false, inert: false });
+    expect(read(second)).toEqual({ hidden: true, inert: true });
+    fixture.componentInstance.firstId = null;
+    await render();
+    expect(read(second)).toEqual({ hidden: false, inert: false });
+  });
+
+  test('publishes changes and announcements before browser mounting without reading focus', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(BeforeMountHost);
+    await fixture.whenStable();
+    const grid = fixture.debugElement
+      .query(By.directive(NoirGridDirective))
+      .injector.get(NoirGridDirective);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(grid.layout()).toEqual([]);
+    expect(host.querySelector('[role=status]')?.textContent).toContain(
+      'Dropped Activity',
+    );
+  });
+
+  test('exposes resolved announcement templates and retains the English defaults', async () => {
+    const { grid } = await setup((host) => {
+      host.announcements = { removed: ({ label }) => `Archived ${label}.` };
+    });
+    expect(grid.announcementTemplates().instructions).toMatch(
+      /^Press Space or Enter/,
+    );
+    const context = {
+      label: 'Activity',
+      col: 1,
+      row: 1,
+      w: 2,
+      h: 1,
+      displaced: 0,
+    };
+    expect(grid.announcementTemplates().removed(context)).toBe(
+      'Archived Activity.',
+    );
+  });
+
+  test('diagnoses interactive resize hosts and overrides a static tab stop', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { host } = await setup((host) => {
+      host.interactiveResize = true;
+    });
+    const grip = host.querySelector<HTMLButtonElement>(
+      '[data-grid-resize-handle]',
+    )!;
+    expect(grip.tabIndex).toBe(-1);
+    expect(grip.getAttribute('aria-hidden')).toBe('true');
+    expect(warning).toHaveBeenCalledWith(
+      'noir-grid: use a non-interactive element for noirResizeHandle.',
     );
   });
 });

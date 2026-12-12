@@ -127,13 +127,27 @@
 
 /* Blocked (proposal §5): hatching on the moving item; placeholder unchanged */
 .noir-grid-item[data-blocked='true'] {
+  border-style: dashed;
+  border-color: var(--grid-blocked);
+}
+.noir-grid-item[data-blocked='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-image: repeating-linear-gradient(
     135deg,
     var(--grid-blocked) 0 1px,
     transparent 1px 6px
   );
-  border-style: dashed;
-  border-color: var(--grid-blocked);
+}
+body:has(.noir-grid[data-grid-pointer-dragging='true']) {
+  cursor: grabbing;
+}
+body:has(
+  .noir-grid[data-grid-pointer-dragging='true'][data-grid-blocked='true']
+) {
+  cursor: not-allowed;
 }
 .noir-grid[data-grid-blocked='true']:has([data-grid-floating='true']) {
   cursor: not-allowed;
@@ -246,6 +260,9 @@
   }
   .noir-grid-item[data-blocked='true'] {
     border-color: GrayText;
+  }
+  .noir-grid-item[data-blocked='true']::before {
+    forced-color-adjust: none;
     background-image: repeating-linear-gradient(
       135deg,
       GrayText 0 1px,
