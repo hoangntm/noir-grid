@@ -10,10 +10,10 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3: Codex API review done (4 blocker / 12 should-fix / 2 nit). G2 fixing review + size gate (<8 kB) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 2ec120a: review fixed, 111 tests + e2e + bench green; only size gate red (10,497 B vs 8,000 B). Dedicated size pass running | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
-| G4a React | Codex High | ⏳ Blocked by G2 | `feat/g4a-react` | |
-| G4b Angular | Codex High | ⏳ Blocked by G2 | `feat/g4b-angular` | |
+| G4a React | Codex High | ⏳ Starts 09:47 on `~/.codex` (after reset), based on `feat/g2-grid-core` (API frozen) | `feat/g4a-react` | |
+| G4b Angular | Codex High | ⏳ Starts 09:47 on `~/.codex` (after reset), based on `feat/g2-grid-core` (API frozen) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
@@ -50,6 +50,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-12 | G2 asked whether to rewrite internals for the 8 kB gate before or after API review. Decision: in parallel. Worker shrinks internals with public API/types/behavior frozen, new commits only on top of 9b78523; reviewer `ctx_3592200f0b5e` reviews API at 9b78523. Gate stays 8,000 B (PRD M-4 hard budget); if unreachable without API change, worker reports the trade-off instead of changing API. | Coordinator |
 | 2026-12-12 06:56 | `~/.codex` account hit its limit again (reset 09:44 +07) for both G2 and the PR #3 reviewer. Managed account (`codex-accounts/99a7d9f1…/home`) verified to have quota; both threads resumed in their same Codex sessions on it: G2 → `ctx_a1a2558577b7` (session 01a2652f), reviewer → `ctx_6801514a3300` (session 01a26766-69ab-7cc1-b8a4-ae3178ad3715). | Coordinator |
 | 2026-12-12 | PR #3 Codex API review (comment 7639367511): 4 blockers (namespace size 10,036 B; sparse keyboard step ~1 s; cubic dense normalization; constraint update breaks maxRows), 12 should-fix, 2 nits. Spec questions decided by Coordinator (delegated) as D-G2-1..10: initialBreakpoint applies when idle and unmeasured; E1 issues surface at commit or activation; `blocked`-only change notifies subscribers; E5 narrowed to compaction; size-only updateItem anchors then clamps per §6.3; restore validates the whole envelope then drops unknown breakpoints; keyboard eligibility gated per step; only state-changing calls interrupt; maxRows ceiling enforced on the active layout only; bad start discriminants throw GridError. G2 updates API.md accordingly in PR #3. | Coordinator |
+| 2026-12-12 07:10 | G2 fixed all review items (2ec120a, D-G2-1..10 in API.md, 111 tests, coverage 99%). Size still 10,497 B; createGrid alone 9,463 B. The 8 kB budget is the owner's G2 acceptance criterion (MASTER_PROMPT), so Coordinator did NOT lower it: ordered one dedicated size pass (bundled dist + mangleProps for internal fields, shared freeze/validation helpers, merged placement paths). If it still fails, it goes to Open questions for the owner. G4a/G4b start in parallel from `feat/g2-grid-core` (public API frozen after review) once `~/.codex` resets (09:44), so they don't burn the managed account G2 is using. | Coordinator |
 
 ## Open questions (ask at next gate)
 
