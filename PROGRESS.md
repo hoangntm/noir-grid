@@ -10,7 +10,7 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 0e4a39b: review fixed, 111 tests + e2e + bench green. Budget raised to < 11,000 B (core 10,366 B); worker updating gate + PRD/API.md, then merge | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | ✅ Done — PR #3 merged @ 9b9961d: 111 tests, coverage 99%, bench green, 0 deps, 10,366 B (< 11 kB) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | 🔄 Draft PR #4; resumed 13:55 (same thread) | `feat/g4a-react` | |
 | G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review: 2 blocker / 7 should-fix / 1 nit; G4b fixing (`ctx_37dc8dc1958f`) | `feat/g4b-angular` | |
@@ -67,7 +67,6 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|
 | G0 | `ctx_00ffd3403fef` (task `task_87be63c1f726`, run `run_3c2635b35689`) — settled: succeeded | claude / claude-opus-5-5, effort high | 2026-12-11 |
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
-| G2 | `ctx_a1a2558577b7` (task `task_8414298df2de`; was `ctx_6f64e16aa82b`, `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
 | G4a | `ctx_451bc154d75d` (task `task_d95a1c09c34d`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G4b | `ctx_d7d7e6a96562` (task `task_f7a2beef8207`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #5~~ (done, released) | `ctx_1eb13be5df2f` | codex / gpt-6.2-sol, high | 2026-12-12 |
