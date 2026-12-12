@@ -12,8 +12,8 @@ _Last updated: 2026-12-11 (evening)_
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
 | G2 grid-core | Codex High (+ Codex review) | ⏸ PR #3 @ 0e4a39b: review fixed, 111 tests + e2e + bench green; only size gate red. Dedicated size pass got 10,497 → 10,366 B (gate 8,000). **Waiting for owner decision on the budget** (Open questions) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
-| G4a React | Codex High | 🔄 Draft PR #4; resumed 10:15 on managed Codex account (same thread) | `feat/g4a-react` | |
-| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review running (`ctx_1eb13be5df2f`) | `feat/g4b-angular` | |
+| G4a React | Codex High | ⏸ Draft PR #4; both Codex accounts limited, resumes 15:12 (same thread) | `feat/g4a-react` | |
+| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review paused on limit, resumes 15:12 (`ctx_1eb13be5df2f`) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
