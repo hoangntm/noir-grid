@@ -13,7 +13,7 @@ _Last updated: 2026-12-11 (evening)_
 | G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 0e4a39b: review fixed, 111 tests + e2e + bench green. Budget raised to < 11,000 B (core 10,366 B); worker updating gate + PRD/API.md, then merge | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | 🔄 Draft PR #4; resumed 13:55 (same thread) | `feat/g4a-react` | |
-| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review resumed 13:55 (`ctx_1eb13be5df2f`) | `feat/g4b-angular` | |
+| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review: 2 blocker / 7 should-fix / 1 nit; G4b fixing (`ctx_37dc8dc1958f`) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
@@ -70,7 +70,7 @@ _Last updated: 2026-12-11 (evening)_
 | G2 | `ctx_a1a2558577b7` (task `task_8414298df2de`; was `ctx_6f64e16aa82b`, `ctx_23d7b3f2e46d`; Codex session 01a2652f-14ba-7563-9ad4-9dbda2a49c78) | codex / gpt-6.2-sol, high | 2026-12-11 |
 | G4a | `ctx_451bc154d75d` (task `task_d95a1c09c34d`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G4b | `ctx_d7d7e6a96562` (task `task_f7a2beef8207`) | codex / gpt-6.2-sol, high | 2026-12-12 |
-| Review PR #5 | `ctx_1eb13be5df2f` (task `task_11887a02552e`) | codex / gpt-6.2-sol, high | 2026-12-12 |
+| ~~Review PR #5~~ (done, released) | `ctx_1eb13be5df2f` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #3~~ (done, released) | `ctx_6801514a3300` (task `task_5778c811454f`; was `ctx_3592200f0b5e`; session 01a26766-69ab-7cc1-b8a4-ae3178ad3715) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G3 | `ctx_26211186bd8d` (task `task_b21fc8037141`) — settled: succeeded | claude / claude-opus-5-5, high | 2026-12-11 |
 | G5 | `ctx_599965c196d3` (task `task_9043226b3b3c`) | codex / gpt-6.2-sol, medium | 2026-12-11 |
