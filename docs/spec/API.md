@@ -316,7 +316,7 @@ export interface GridEngine {
   getContainerHeight(): number;
   getPlaceholder(): LayoutItem | null;                  // = getInteraction()?.placeholder ?? null
   getInteraction(): InteractionSnapshot | null;
-  /** Issues from the most recent normalizing call (createGrid, setLayout, restore, setOptions, addItem, updateItem). */
+  /** Issues from the most recent normalization, including committed drops and breakpoint activation. */
   getIssues(): readonly NormalizeIssue[];
   /** Pixel rect for any cell rect using current metrics (§5.3). Pure. */
   toPixels(rect: Pick<LayoutItem, 'x' | 'y' | 'w' | 'h'>): PixelRect;
@@ -381,7 +381,7 @@ export function selectBreakpoint(breakpoints: readonly Breakpoint[], width: numb
 /** Metrics without an engine (§5.2). */
 export function computeMetrics(cfg: { containerWidth: number; cols: number; rowHeight: number; gap: readonly [number, number]; dir?: Direction }): GridMetrics;
 
-/** Validate + migrate any older serialized payload to the current version (§10.3). Throws INVALID_SERIALIZED / UNSUPPORTED_VERSION. */
+/** Validate + migrate any older serialized payload to the current version (§10.3). Throws INVALID_SERIALIZED / INVALID_ITEM / UNSUPPORTED_VERSION. */
 export function migrateSerialized(input: unknown): SerializedLayout;
 export function isSerializedLayout(input: unknown): input is SerializedLayout;
 
@@ -408,7 +408,7 @@ export function announcementContext(item: LayoutItem, label: string, extra?: Par
 | `preventCollision` | `boolean` | `false` | boolean | `true` = moves/resizes never push other items; overlapping targets are invalid (§6.5) |
 | `maxRows` | `number` | `Infinity` | integer ≥ 1 or `Infinity` | Upper bound on `y + h` for operations (§6.8) |
 | `breakpoints` | `Breakpoint[] \| null` | `null` | non-empty; unique non-empty names; unique finite `minWidth` ≥ 0; `cols` integer ≥ 1 | `null` = one implicit breakpoint `{ name: 'default', minWidth: 0, cols }` |
-| `initialBreakpoint` | `string \| null` | `null` | must name a breakpoint if non-null (`'default'` when `breakpoints` is null) | Active breakpoint before the first measurement; `null` = largest `minWidth` (§9.2) |
+| `initialBreakpoint` | `string \| null` | `null` | must name a breakpoint if non-null (`'default'` when `breakpoints` is null) | Active breakpoint before the first measurement. `null` selects the largest `minWidth` (§9.2) |
 | `dir` | `'ltr' \| 'rtl'` | `'ltr'` | enum | Adapters set it from the container's computed `direction` when the user doesn't pass it (§16.6, §17.5) |
 | `draggable` | `boolean` | `true` | boolean | Global gate for **drag interactions** only (API moves unaffected) |
 | `resizable` | `boolean` | `true` | boolean | Global gate for **resize interactions** only |
@@ -526,7 +526,7 @@ Normalization applies to every item that enters the engine (`createGrid`, `setLa
 
 Method arguments (`moveItem`, `resizeItem`, interaction targets) are clamped silently with steps 3, 5 and 6 and produce no issues.
 
-Issues from engine calls after creation are emitted as one `normalize` event per call, only if non-empty, and are available from `getIssues()`. Issues raised during `createGrid` are available from `getIssues()` (there are no listeners yet).
+Issues from engine calls after creation are emitted through `normalize` when non-empty and are available from `getIssues()`. A drop or a deferred breakpoint switch reports its issues when its layout becomes committed or active (§12.2). Issues raised during `createGrid` are available from `getIssues()` (there are no listeners yet).
 
 ### 6.4 Reflow: settle and compact
 
@@ -592,11 +592,13 @@ Because every frame is computed from `S` (not the previous frame), the preview i
 
 Worked example (vertical, one column): `A{y0 h1}`, `B{y1 h1}`. Dragging A to `y = 1` collides with B. `origin.y 0 < B.y 1`, so the hop candidate is `B y = 0`. It is free because A has vacated it, so the hop is accepted. `L1 = {B y0, A y1}` and compacting leaves it unchanged. Result: **swap**. Without hop-over, A would always rise back into its old slot and "move down" would be impossible in vertical mode.
 
-### 6.6 Resize pipeline (resize interaction, `resizeItem`, `updateItem` size)
+### 6.6 Resize pipeline (resize interaction and `resizeItem`)
 
 1. Compute the raw target from the handle (§5.4), or from `w`/`h` for `resizeItem`, which keeps `x`/`y` (top/start edges fixed).
 2. **Clamp with the anchored edge fixed.** Clamp `w` to `[minW', maxW']`, then to the grid: for the end edge `w ≤ cols − x`; for the start edge `x ≥ 0`, so `w ≤ origin.x + origin.w`. Recompute `x` from the fixed end edge. Do the same for `h` with `y ≥ 0`, and `y + h ≤ maxRows` when `maxRows` is finite.
 3. Run steps 1, 2, 4, 5 and 6 of §6.5 with `T` = the resized rect. There is **no hop-over** for resize.
+
+For a geometry patch in `updateItem`, use the current coordinate for any omitted `x` or `y`, then clamp the combined rectangle according to §6.3 and run §6.5 without hop-over. For example, setting `w: 2` at `x: 2` in a three-column grid clamps the resulting `x` to 1.
 
 ### 6.7 Auto-placement (first-fit)
 
@@ -613,7 +615,7 @@ Implementations MAY skip ahead (for example, jump `x` past the right edge of a c
 
 ### 6.8 Validity rules summary
 
-A target is invalid if it overlaps a static, or overlaps any item while `preventCollision` is on, or if the preview's bottom exceeds `max(maxRows, bottom(S))`. Out-of-bounds coordinates are never invalid; they are **clamped** first. The `max(…, bottom(S))` tolerance means a layout that already overflows `maxRows` (accepted from input with `MAX_ROWS_EXCEEDED`) never gets stuck: operations may not make the overflow **worse**.
+A target is invalid if it overlaps a static, or overlaps any item while `preventCollision` is on, or if the preview's bottom exceeds `max(maxRows, bottom(S))`. Out-of-bounds coordinates are never invalid; they are **clamped** first. For `updateItem`, apply this ceiling to the proposed active layout, including constraint-only changes. Reject a patch that exceeds it atomically. Propagation to inactive authored layouts uses the input-layout overflow tolerance. Report their overflow when they become active (§9.5). The `max(…, bottom(S))` tolerance means a layout that already overflows `maxRows` (accepted from input with `MAX_ROWS_EXCEEDED`) never gets stuck: operations may not make the overflow **worse**.
 
 ---
 
@@ -631,8 +633,8 @@ A target is invalid if it overlaps a static, or overlaps any item while `prevent
 | `removeItem(id)` | Removes from all authored layouts. Each authored layout is compacted. Cancels interaction | — | — | Unknown id → `false`, no events |
 | `moveItem(id, x, y)` | §6.5 as an API move (hop-over applies). Works on static/non-draggable items (static target must not overlap other statics). Cancels interaction | `UNKNOWN_ID`, `INVALID_ARGUMENT` | x, y | Invalid target or same position → `false` |
 | `resizeItem(id, w, h)` | §6.6, top/start edge fixed. Works on static/non-resizable items. Cancels interaction | `UNKNOWN_ID`, `INVALID_ARGUMENT` | w, h | Invalid or unchanged → `false` |
-| `updateItem(id, patch)` | Geometry fields (`x,y,w,h`) → combined move+resize target through §6.5 (no hop). Constraint/flag fields → re-clamp + reflow. Non-geometry fields (`min*/max*`, `static`, `draggable`, `resizable`, `resizeHandles`, `data`) are applied to **all** authored copies of the item; geometry to the active layout only. Cancels interaction | `UNKNOWN_ID`, `INVALID_ITEM` | §6.3 | Nothing changed or invalid geometry → `false` |
-| `startInteraction(e)` | §8 | `UNKNOWN_ID` (drag/resize), `DUPLICATE_ID`/`INVALID_ITEM` (drop), `INTERACTION_ACTIVE` | — | Not eligible (§8.2) → `false` |
+| `updateItem(id, patch)` | Geometry fields (`x,y,w,h`) → current values for omitted coordinates, then §6.3 clamping and the combined §6.5 move+resize target (no hop). Constraint/flag fields → re-clamp + reflow. Non-geometry fields (`min*/max*`, `static`, `draggable`, `resizable`, `resizeHandles`, `data`) are applied to **all** authored copies of the item; geometry to the active layout only. Cancels interaction | `UNKNOWN_ID`, `INVALID_ITEM` | §6.3 | Nothing changed or invalid geometry → `false` |
+| `startInteraction(e)` | §8 | `INVALID_ARGUMENT` (kind/source), `UNKNOWN_ID` (drag/resize), `DUPLICATE_ID`/`INVALID_ITEM` (drop), `INTERACTION_ACTIVE` | — | Not eligible (§8.2) → `false` |
 | `updateInteraction(u)` | §8.3 | `INVALID_ARGUMENT` (non-finite numbers, `step` from a pointer source, `outside`/`position` on resize) | target | Idle → `{changed:false, blocked:false, interaction:null}` |
 | `endInteraction(commit = true)` | §8.4 | — | — | Idle → `{committed:false, changed:false, item:null}` |
 | `serialize(opts)` | §10 | — | — | — |
@@ -669,7 +671,7 @@ There is exactly one interaction per engine at a time.
 | `resize` | `options.resizable && item.resizable !== false && !item.static`. For `source: 'pointer'`, `handle` (default `'se'`) must be in `item.resizeHandles ?? options.resizeHandles` (visual names) | same as drag; `handle` stored. Keyboard resize ignores `handle` and always moves the logical end/bottom edges |
 | `drop` | `item` normalized (§6.3 steps 1–5; `x`/`y` ignored); id must not exist | `origin = null`, `placeholder = null`, `rect = null`, `preview = S` |
 
-`source` defaults to `'pointer'`. On success, emits `interactionStart`. Throws `INTERACTION_ACTIVE` if an interaction is already active (adapters check `getInteraction()` and ignore secondary pointers).
+`source` defaults to `'pointer'`. On success, emits `interactionStart`. Throws `INVALID_ARGUMENT` for an invalid kind or source, and `INTERACTION_ACTIVE` if an interaction is already active (adapters check `getInteraction()` and ignore secondary pointers).
 
 ### 8.3 `updateInteraction(u)` per state
 
@@ -685,16 +687,16 @@ There is exactly one interaction per engine at a time.
 - `op: 'move'` (only one of `dx`/`dy` non-zero; otherwise `INVALID_ARGUMENT`): for `k = 1, 2, …`, take `T = P + k·(dx, dy)`, clamped. Stop at the first `k` where §6.5 is valid **and** the resulting placeholder differs from `P` (position or size). Search bounds: `T.x` within `[0, cols − w]`; when moving up, `T.y ≥ 0`; when moving down, `T.y ≤ max(bottom(S), P.y + 1)` and `T.y + h ≤ maxRows`. The search ends when the next `T` would leave these bounds. If nothing is found, set `blocked = true` and leave the preview unchanged. Statics are therefore **skipped over** by the keyboard.
 - `op: 'resize'` (allowed for any keyboard-sourced interaction, whether started as drag or resize): `w = P.w + dx`, `h = P.h + dy` with start/top edges fixed (logical end/bottom move); §6.6; no search. Clamped-to-same or invalid → `blocked = true`.
 
-A pointer-sourced `step` is `INVALID_ARGUMENT`.
+A pointer-sourced `step` is `INVALID_ARGUMENT`. Each keyboard step checks eligibility for its own operation. A move requires both the grid and the item to allow dragging. A resize requires both to allow resizing. An ineligible step sets `blocked = true` and keeps the preview.
 
-**Effects.** If the placeholder, preview or `rect` changed, emit `interactionUpdate` (at most one per call). `blocked` is recomputed on every update and is visible in the snapshot. `changed` in the result refers to the placeholder/preview only (rect-only changes report `changed: false`).
+**Effects.** If the placeholder, preview, `rect` or `blocked` changed, emit `interactionUpdate` (at most one per call). `blocked` is recomputed on every update and is visible in the snapshot. `changed` in the result refers to the placeholder/preview only (rect-only changes report `changed: false`).
 
 ### 8.4 `endInteraction(commit = true)`
 
 - **Commit** (`commit === true` and a placeholder exists): the committed layout becomes the preview, and the active breakpoint becomes authored. If the layout changed: push a history entry (§11), then emit `layoutChange` (`reason`: drag→`'move'`, resize→`'resize'`, drop→`'drop'`; `fromInteraction: true`), then `historyChange`, then `interactionEnd {committed: true, reason: 'commit'}`. If nothing changed: only `interactionEnd {committed: true}` with `EndResult.changed = false`.
 - **Drop with no placeholder** (never valid or ended `outside`) and `commit === true`: treated as cancel. `EndResult.committed = false`, and `interactionEnd {committed: false, reason: 'cancel'}`.
 - **Cancel** (`commit === false`): preview discarded, `interactionEnd {committed: false, reason: 'cancel'}`.
-- The new state is idle in every case.
+- The new state is idle in every case. A committed drop reports its retained normalization issues before `interactionEnd`. Cancelling a drop discards its issues.
 
 ### 8.5 Floating rect
 
@@ -718,7 +720,7 @@ On commit, the item is added to the active layout and inserted into the other au
 
 ### 8.7 Interruption
 
-An active interaction is interrupted (cancelled with `reason: 'interrupted'`, before the interrupting change is applied) by: `setLayout`, `addItem`, `removeItem` (of **any** item), `moveItem`, `resizeItem`, `updateItem`, `restore`, `undo`, `redo`, `setOptions` with a layout-affecting key or with `draggable`/`resizable` set to `false`, `setContainerWidth` that **switches breakpoint**, and `destroy`. Not interrupted by: `setOptions` touching only `rowHeight`, `gap`, `dir`, `resizeHandles`, `historyLimit`, `initialBreakpoint`; `setContainerWidth` within the same breakpoint (pixel conversions use the new metrics from the next update); read methods; `clearHistory`.
+An active interaction ends with `reason: 'interrupted'` when one of these calls changes committed state: `setLayout`, `addItem`, `removeItem` (of **any** item), `moveItem`, `resizeItem`, `updateItem`, `restore`, `undo`, `redo`, `setOptions` with a layout-affecting key or with `draggable`/`resizable` set to `false`, `setContainerWidth` that **switches breakpoint**, and `destroy`. Its interruption event precedes the other events from that call. Equal replacements, unchanged item edits, blocked targets and invalid item edits keep the active interaction. A failed mutation leaves committed state unchanged. Other calls that keep the interaction include `setOptions` touching only `rowHeight`, `gap`, `dir`, `resizeHandles`, `historyLimit`, `initialBreakpoint`; `setContainerWidth` within the same breakpoint (pixel conversions use the new metrics from the next update); read methods; `clearHistory`.
 
 ### 8.8 Keyboard operations → engine calls (adapters)
 
@@ -747,7 +749,7 @@ Adapters SHOULD use `resolveKeyboardCommand` (§18.6) instead of hand-written ke
 
 ### 9.2 Active breakpoint selection
 
-- Before the first measurement: `initialBreakpoint ?? <largest minWidth>`.
+- Before the first measurement, select `initialBreakpoint ?? <largest minWidth>`. An initial-breakpoint-only patch takes effect immediately while idle and after the active interaction ends otherwise. It never interrupts. After measurement, continue selecting by container width.
 - On `setContainerWidth(W > 0)`: the breakpoint with the largest `minWidth ≤ W`. If none qualifies (every `minWidth > W`), the breakpoint with the smallest `minWidth`. There is no hysteresis.
 - `W` is the **container** content width (container-query semantics), not the viewport.
 
@@ -772,14 +774,14 @@ Adapters SHOULD use `resolveKeyboardCommand` (§18.6) instead of hand-written ke
 - After any operation that sets authored layouts, the item set is the **union** of ids across authored layouts. An id missing from an authored layout `B` is inserted into `B` at its derived position (scaled from the nearest authored layout that contains it, using the source-selection order of §9.4), with **tier 2**, so existing items keep their places. This raises `MISSING_ITEM_FILLED`.
 - `addItem`/drop commit: the item is placed in the active layout. Every other authored layout gets it inserted at the scaled position (tier 2) and reflowed. Derived layouts follow automatically.
 - `removeItem`: removed from every authored layout. Each one is then compacted (`compactLayout`).
-- Field-only `updateItem` patches are applied to every authored copy (§7).
+- Field-only `updateItem` patches are applied to every authored copy (§7). Inactive authored layouts receive propagated updates under the input normalization rules. Report any `MAX_ROWS_EXCEEDED` issue when the affected breakpoint becomes active.
 
 ### 9.6 Switching breakpoints and changing columns
 
 On `setContainerWidth` that changes the active breakpoint, in this order:
 1. Interrupt any interaction.
 2. Compute the new active layout (authored, or derived via §9.4).
-3. Emit `breakpointChange`, then `layoutChange {reason: 'breakpoint'}` (only if the visible layout differs), then `metricsChange`.
+3. Emit `breakpointChange`, then `layoutChange {reason: 'breakpoint'}` (only if the visible layout differs), then `metricsChange` and `normalize` if activating the breakpoint yielded issues.
 
 History is **not** cleared (§11).
 
@@ -816,7 +818,7 @@ On `setOptions` that changes columns:
 
 ### 10.3 Migration policy
 
-- `migrateSerialized(input)` validates `input`. Then: `version > SERIALIZED_VERSION` → `UNSUPPORTED_VERSION`; `version < SERIALIZED_VERSION` → apply the migration chain `vN → vN+1 → …`. Anything else that is malformed → `INVALID_SERIALIZED`.
+- `migrateSerialized(input)` validates `input`. Then: `version > SERIALIZED_VERSION` → `UNSUPPORTED_VERSION`; `version < SERIALIZED_VERSION` → apply the migration chain `vN → vN+1 → …`. A malformed envelope throws `INVALID_SERIALIZED`. Validate every item in every layout before dropping unknown breakpoint names. An invalid item throws `INVALID_ITEM`. `isSerializedLayout` returns false when that validation would throw.
 - Every published grid-core version can read **every serialized version ever published** within the same major version. Removing support for an old version requires a major release of `@noir-ui/grid-core` and a changelog entry.
 - Each migration is a pure function with its own unit tests and fixtures stored under `packages/core/test/fixtures/serialized/vN.json`.
 
@@ -857,22 +859,22 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 | any interrupting call while active | `interactionEnd {reason:'interrupted'}` **first**, then the call's own events |
 | `startInteraction` | `interactionStart` |
 | `updateInteraction` | `interactionUpdate` |
-| `endInteraction(true)` with change | `layoutChange` → `historyChange` → `interactionEnd` |
+| `endInteraction(true)` with change | `layoutChange` → `historyChange` → `normalize` (drop only) → `interactionEnd` |
 | `endInteraction(true)` without change / `(false)` | `interactionEnd` |
 | `addItem`/`removeItem`/`moveItem`/`resizeItem`/`updateItem`/`setLayout` | `layoutChange` → `historyChange` → `normalize` |
 | `undo`/`redo` | `layoutChange` → `historyChange` |
 | `restore` | `layoutChange` → `historyChange` → `normalize` |
 | `setOptions` | `optionsChange` → `breakpointChange` → `layoutChange` → `metricsChange` → `historyChange` → `normalize` |
-| `setContainerWidth` (switch) | `breakpointChange` → `layoutChange` → `metricsChange` |
+| `setContainerWidth` (switch) | `breakpointChange` → `layoutChange` → `metricsChange` → `normalize` |
 | `setContainerWidth` (same breakpoint) | `metricsChange` |
 | `clearHistory` | `historyChange` |
 | `destroy` | `interactionEnd {reason:'interrupted'}` (if active); then no more events |
 
-`historyChange` is emitted only when `canUndo` or `canRedo` actually changes.
+`historyChange` is emitted only when `canUndo` or `canRedo` actually changes. If ending an interaction applies a deferred initial breakpoint, emit the breakpoint events after the interaction events in the same call. Derivation issues become observable when that breakpoint becomes active.
 
 ### 12.3 Dispatch rules
 
-- Events are dispatched synchronously, before the method returns. The snapshot (`getSnapshot()`) is updated **before** the first event of a call. `snapshot.version` increments once per call that changed anything.
+- Events are dispatched synchronously, before the method returns. The snapshot (`getSnapshot()`) is updated **before** the first event of a call. During the final interruption event from `destroy()`, listeners can read the final snapshot. Destruction drops other queued events after delivery of any event already in progress. `snapshot.version` increments once per call that changed anything.
 - Listeners run in subscription order. A listener added during dispatch receives events from the next one onward. A listener removed during dispatch receives nothing further.
 - **Re-entrancy.** A listener may call engine methods. Events produced by such calls are queued and delivered after the current event has reached all listeners (FIFO), so every listener sees events in causal order.
 - **Errors.** If a listener throws, the error is reported with `queueMicrotask(() => { throw err })` and dispatch continues.
@@ -886,8 +888,8 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 | Code | Thrown by | When |
 |---|---|---|
 | `INVALID_OPTIONS` | `createGrid`, `setOptions` | §4 validation fails |
-| `INVALID_ITEM` | `createGrid`, `setLayout`, `restore`, `addItem`, `updateItem`, drop start | Missing/empty id, non-finite or non-number geometry, wrong field types |
-| `INVALID_ARGUMENT` | `moveItem`, `resizeItem`, `setContainerWidth`, `updateInteraction`, `subscribe` | Non-finite numbers, negative width, wrong update type for the kind/source |
+| `INVALID_ITEM` | `createGrid`, `setLayout`, `restore`, `migrateSerialized`, `addItem`, `updateItem`, drop start | Missing/empty id, non-finite or non-number geometry, wrong field types |
+| `INVALID_ARGUMENT` | `moveItem`, `resizeItem`, `setContainerWidth`, `startInteraction`, `updateInteraction`, `subscribe` | Non-finite numbers or computed cell coordinates, negative width, invalid start kind or source, wrong update type for the kind/source |
 | `DUPLICATE_ID` | `createGrid`, `setLayout`, `restore`, `addItem`, drop start | Id already present, or repeated within one input layout |
 | `UNKNOWN_ID` | `moveItem`, `resizeItem`, `updateItem`, `startInteraction` | Id not in the engine (`removeItem` returns `false` instead) |
 | `NO_SPACE` | `addItem` | No free position within `maxRows`, or an explicit position is invalid (`details.reason`) |
@@ -904,11 +906,11 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 
 | # | Case | Required behaviour |
 |---|---|---|
-| E1 | **Item wider than cols** (`w > cols`, or `minW > cols`) | Effective `w = cols` (`maxW' ≤ cols`, `minW'` clamped to `cols`), `x = 0`. Issue `WIDER_THAN_COLS`. Stored `minW` is kept, so the item regains its intended minimum on wider breakpoints. The same applies to drop/addItem inputs and to derived layouts |
-| E2 | **Breakpoint change** | §9.6. Interrupts the interaction. Authored layout used if present, otherwise derived (§9.4). Order: `breakpointChange` → `layoutChange` → `metricsChange`. History kept |
+| E1 | **Item wider than cols** (`w > cols`, or `minW > cols`) | Effective `w = cols` (`maxW' ≤ cols`, `minW'` clamped to `cols`), `x = 0`. Issue `WIDER_THAN_COLS`. Stored `minW` is kept, so the item regains its intended minimum on wider breakpoints. The same applies to drop/addItem inputs and to derived layouts. Drop issues surface on commit and derived issues surface on activation through `normalize` |
+| E2 | **Breakpoint change** | §9.6. Interrupts the interaction. Authored layout used if present, otherwise derived (§9.4). Order: `breakpointChange` → `layoutChange` → `metricsChange` → `normalize`. History kept |
 | E3 | **Breakpoint change mid-drag** | Interaction interrupted (`interactionEnd {committed:false, reason:'interrupted'}`). Adapters release pointer capture and announce *cancelled* |
 | E4 | **Static item blocking the path** | Pointer target overlapping a static is invalid: placeholder stays at the last valid position, `blocked = true`. Keyboard `step` skips over statics to the next valid cell, or reports `blocked` if there is none. Pushed items resolve below/after statics and never overlap them. In vertical compaction items never rise through a static |
-| E5 | **Static spanning the full width** (e.g. a header at row 0) | Nothing can move above it by dragging. Items below compact up to its bottom edge. Keyboard "up" past it skips to free space above if any exists, otherwise `blocked` |
+| E5 | **Static spanning the full width** (e.g. a header at row 0) | Items below compact up to its bottom edge. Pointer and keyboard moves check the target. A free target above the static can be reached by a pointer jump or a keyboard step that skips the occupied cells |
 | E6 | **Empty layout** | Valid. `layout = []`, `rows = 0`, `containerHeight = 0`. `serialize()` → `{version:1, layouts:{<active>:{cols, items:[]}}}`. `addItem` places at `(0,0)`. `undo` → `false`. Adapters still render the labelled container, live region and instructions |
 | E7 | **Duplicate id** | `DUPLICATE_ID`, atomic, in `createGrid`/`setLayout`/`restore` (within one layout) and in `addItem`/drop start (against existing ids). Adapters: two `<GridItem>`s with the same id → dev warning, only the first is bound |
 | E8 | **Unknown id** | `moveItem`/`resizeItem`/`updateItem`/`startInteraction` → `UNKNOWN_ID`. `removeItem` → `false`. `getItem` → `undefined`. Adapter `<GridItem id>` with no layout entry renders nothing and warns in development |
@@ -964,7 +966,7 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 - **0 runtime dependencies.** `"sideEffects": false`. ESM only (`"type": "module"`, `exports` with `types` + `default`), ES2022 target, `.d.ts` included.
 - No DOM types (tsconfig `lib: ["ES2022"]`), no `window`/`document`/`process` references, no timers, no top-level side effects, named exports only.
 - Pure helpers and a11y helpers live in separate modules so unused ones are tree-shaken.
-- Size: **< 8 kB min+gzip** for `import * from '@noir-ui/grid-core'`, enforced in CI (size-limit or equivalent).
+- Size: **< 11 kB min+gzip** for `import * as grid from '@noir-ui/grid-core'`, enforced in CI with esbuild and gzip ([rationale](./PRD.md#6-competitive-comparison)).
 - No `any` in public types (MASTER_PROMPT §9).
 
 ---
