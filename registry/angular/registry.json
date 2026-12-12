@@ -175,7 +175,7 @@
       "files": [
         {
           "path": "layout-persist/layout-persist.ts",
-          "type": "registry:hook",
+          "type": "registry:component",
           "target": "@components/noir-grid/layout-persist.ts"
         }
       ]
@@ -201,7 +201,7 @@
       "files": [
         {
           "path": "dashboard/dashboard.ts",
-          "type": "registry:block",
+          "type": "registry:component",
           "target": "@components/noir-grid/dashboard.ts"
         }
       ]
