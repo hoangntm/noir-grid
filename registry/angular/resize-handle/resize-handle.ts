@@ -5,7 +5,7 @@ import {
 } from '@noir-ui/grid-angular';
 
 @Component({
-  selector: 'ui-resize-handle',
+  selector: 'ui-resize-handle, button[uiResizeHandle]',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [
@@ -34,6 +34,10 @@ import {
     }
     :host(:is([data-grid-resize-handle='e'], [data-grid-resize-handle='w'])) {
       top: calc(50% - 12px);
+    }
+    :host(:focus-visible) {
+      outline: 2px solid var(--grid-focus-ring);
+      outline-offset: var(--grid-focus-ring-offset);
     }
     :host::after {
       content: '';
@@ -73,15 +77,24 @@ export class UiResizeHandle {}
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiResizeHandle],
-  host: { class: 'contents', 'aria-hidden': 'true' },
+  host: { class: 'contents' },
   template: `
+    @if (item.resizeKeyboardHandle(); as keyboard) {
+      <button uiResizeHandle [handle]="keyboard"></button>
+    }
     @for (handle of item.resizeHandles(); track handle) {
-      <ui-resize-handle [handle]="handle" />
+      @if (handle !== item.resizeKeyboardHandle()) {
+        <ui-resize-handle [handle]="handle" />
+      }
     }
     @if (item.isLifted() || item.isDragging() || item.isResizing()) {
       @for (corner of corners; track corner) {
-        @if (!item.resizeHandles().includes(corner)) {
+        @if (
+          !item.resizeHandles().includes(corner) &&
+          corner !== item.resizeKeyboardHandle()
+        ) {
           <span
+            aria-hidden="true"
             class="pointer-events-none absolute size-[7px] border border-(--grid-accent) bg-(--grid-item-bg)"
             [style.top.px]="corner[0] === 'n' ? -4 : null"
             [style.bottom.px]="corner[0] === 's' ? -4 : null"

@@ -113,12 +113,16 @@ export class NoirGridItemDirective {
         this.grid.snapshot().options.resizeHandles)
       : noHandles,
   );
+  /** Handle to render as a native button for a resize-only widget in handle mode. */
+  readonly resizeKeyboardHandle = computed(() =>
+    this.handle() && !this.draggable() && this.resizable()
+      ? (this.resizeHandles()[0] ?? 'se')
+      : undefined,
+  );
   /** @internal */
   readonly name = computed(() => this.label() || `Widget ${this.id()}`);
-  protected readonly rootIsTarget = computed(() =>
-    this.handle()
-      ? !this.draggable() && this.resizable()
-      : this.draggable() || this.resizable(),
+  protected readonly rootIsTarget = computed(
+    () => !this.handle() && (this.draggable() || this.resizable()),
   );
   protected readonly floating = computed(() => {
     const active = this.active();
@@ -190,15 +194,17 @@ export class NoirGridItemDirective {
 
   /** @internal */
   keyboardTarget(): HTMLElement {
-    return this.handle() && this.draggable()
-      ? (this.element.querySelector<HTMLElement>(
-          '[data-grid-drag-handle]:not(:disabled)',
-        ) ?? this.element)
-      : this.element;
+    if (!this.handle()) return this.element;
+    return (
+      this.element.querySelector<HTMLElement>(
+        '[data-grid-drag-handle]:not(:disabled), [data-grid-resize-handle][tabindex="0"]',
+      ) ?? this.element
+    );
   }
 
   protected onRootKey(event: KeyboardEvent): void {
-    if (this.rootIsTarget()) this.key(event, this.element);
+    if (this.rootIsTarget() || (!this.draggable() && !this.resizable()))
+      this.key(event, this.element);
   }
 
   /** @internal */
@@ -230,6 +236,7 @@ export class NoirGridItemDirective {
         engine.endInteraction(false);
         break;
       case 'step': {
+        if (active?.kind === 'resize') command.op = 'resize';
         const { changed, blocked, interaction } =
           engine.updateInteraction(command);
         const item = interaction?.placeholder;
@@ -250,7 +257,7 @@ export class NoirGridItemDirective {
     if (
       this.isLifted() &&
       !this.grid.tap() &&
-      !this.element.contains(event.relatedTarget as Node | null)
+      event.target === this.keyboardTarget()
     ) {
       this.grid.engine.endInteraction(false);
     }

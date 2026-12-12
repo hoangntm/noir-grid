@@ -36,7 +36,7 @@ import { placement } from './position';
     '[attr.data-grid-drag-handle]': '""',
     '[style.touch-action]': '"none"',
     '[style.cursor]': 'cursor()',
-    '(keydown)': 'item.key($event, element)',
+    '(keydown)': 'item.handle() && item.key($event, element)',
     '(click)': 'click($event)',
   },
 })
@@ -87,13 +87,19 @@ export class NoirDragHandleDirective {
   selector: '[noirResizeHandle]',
   standalone: true,
   host: {
-    'aria-hidden': 'true',
-    '[attr.tabindex]': '-1',
+    type: 'button',
+    '[attr.aria-hidden]': 'keyboard() ? null : "true"',
+    '[attr.role]': 'keyboard() ? "button" : null',
+    '[attr.aria-label]': 'keyboard() ? "Resize " + item.name() : null',
+    '[attr.aria-describedby]': 'keyboard() ? item.grid.instructionsId : null',
+    '[attr.aria-pressed]': 'keyboard() ? item.isLifted() : null',
+    '[attr.tabindex]': 'keyboard() ? 0 : -1',
     '[attr.data-grid-resize-handle]': 'handle()',
     '[hidden]': '!enabled()',
     '[style.display]': 'enabled() ? null : "none"',
     '[style.touch-action]': '"none"',
     '[style.cursor]': 'handle() + "-resize"',
+    '(keydown)': 'keyboard() && item.key($event, element)',
     '(click)': 'click($event)',
   },
 })
@@ -102,17 +108,21 @@ export class NoirResizeHandleDirective {
     alias: 'noirResizeHandle',
     transform: (value) => value || 'se',
   });
-  private readonly item = inject(NoirGridItemDirective);
-  private readonly element =
+  protected readonly item = inject(NoirGridItemDirective);
+  protected readonly element =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  protected readonly enabled = computed(() =>
-    this.item.resizeHandles().includes(this.handle()),
+  protected readonly keyboard = computed(
+    () => this.item.resizeKeyboardHandle() === this.handle(),
+  );
+  protected readonly enabled = computed(
+    () => this.keyboard() || this.item.resizeHandles().includes(this.handle()),
   );
 
   constructor() {
     if (isDevMode())
       afterNextRender(() => {
         if (
+          !this.keyboard() &&
           this.element.matches(
             'button, a[href], input, select, textarea, summary, [contenteditable]',
           )
@@ -125,7 +135,7 @@ export class NoirResizeHandleDirective {
       this.element.addEventListener(
         'pointerdown',
         (event) => {
-          if (this.enabled())
+          if (this.item.resizeHandles().includes(this.handle()))
             this.item.grid.press(event, this.element, () => ({
               kind: 'resize',
               id: this.item.id(),
@@ -141,16 +151,22 @@ export class NoirResizeHandleDirective {
     if (!this.enabled()) return;
     const grid = this.item.grid;
     const interaction = grid.engine.getInteraction();
+    const keyboard =
+      this.keyboard() &&
+      (event.detail === 0 ||
+        !this.item.resizeHandles().includes(this.handle()));
     if (
       interaction &&
       (interaction.id !== this.item.id() ||
         interaction.kind !== 'resize' ||
-        interaction.handle !== this.handle())
+        (interaction.handle !== this.handle() &&
+          !(keyboard && interaction.source === 'keyboard')))
     )
       return;
     event.stopPropagation();
     if (interaction) grid.engine.endInteraction(true);
-    else this.item.lift('resize', this.handle(), true);
+    else
+      this.item.lift('resize', keyboard ? undefined : this.handle(), !keyboard);
   }
 }
 

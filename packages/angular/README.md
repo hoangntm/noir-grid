@@ -23,6 +23,10 @@ Import `NoirGrid`, `NoirGridItem`, `NoirDragHandleDirective`, and
 compose `NoirGridDirective` via `hostDirectives` and include one
 `<div noirGridA11y></div>` for announcements and keyboard instructions.
 
-Use `noirResizeHandle` on a non-interactive element such as a `div`. For
+Use `noirResizeHandle` on a non-interactive element such as a `div` for
+pointer grips. In handle mode, a resize-only widget exposes
+`gridItem.resizeKeyboardHandle()`. Render that grip as a native
+`<button [noirResizeHandle]="handle">` so it has a keyboard target, including
+when the widget has no pointer grips. For
 `noirDropSource`, bind `noirDropSourceLabel` to the widget name so the
 button has an accessible name such as “Add Notes” on the server and client.

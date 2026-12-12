@@ -75,7 +75,53 @@ test('renders an explicit toolbox name on the server and skips the resize button
   await expect(resize).toHaveAttribute('tabindex', '-1');
   await whole(page).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'After grid' })).toBeFocused();
+  await expect(
+    page.getByRole('group', { name: 'Root resize only' }),
+  ).toBeFocused();
+});
+
+test('resizes keyboard-only widgets from their root or native handle and announces locked widgets', async ({
+  page,
+}) => {
+  await openFixture(page);
+  const status = page.getByRole('status');
+  const root = page.getByRole('group', { name: 'Root resize only' });
+  await root.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(status).toHaveText(/Root resize only resized to 1 by 2/);
+  await page.keyboard.press('Space');
+  await expect(status).toHaveText(/Dropped Root resize only .* 1 by 2/);
+
+  const button = page.getByRole('button', {
+    name: 'Resize Handle resize only',
+  });
+  expect(await button.evaluate((element) => element.tagName)).toBe('BUTTON');
+  await button.focus();
+  await page.keyboard.press('Space');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(status).toHaveText(/Handle resize only resized to 2 by 2/);
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toHaveText(/Cancelled\. Handle resize only returned/);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText(/Dropped Handle resize only .* 1 by 2/);
+  await expect(button).toBeFocused();
+  await button.evaluate((element: HTMLButtonElement) => element.click());
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.evaluate((element: HTMLButtonElement) => element.click());
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+
+  const locked = page.getByRole('group', { name: 'Locked' });
+  await expect(locked).toHaveAttribute('tabindex', '-1');
+  await locked.focus();
+  await page.keyboard.press('Space');
+  await expect(status).toHaveText('Locked is locked and cannot be moved.');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
 });
 
 test('cancels a lost capture, restores layout, and accepts another drag', async ({

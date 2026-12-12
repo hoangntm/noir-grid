@@ -100,6 +100,7 @@
 }
 .noir-grid:focus-visible,
 .noir-grid-item:focus-visible,
+[data-grid-resize-handle]:focus-visible,
 [data-grid-drag-handle]:focus-visible {
   outline: 2px solid var(--grid-focus-ring);
   outline-offset: var(--grid-focus-ring-offset);
@@ -246,6 +247,7 @@ body:has(
     box-shadow: none;
   }
   .noir-grid-item:focus-visible,
+  [data-grid-resize-handle]:focus-visible,
   [data-grid-drag-handle]:focus-visible,
   .noir-grid-placeholder {
     outline-color: Highlight;

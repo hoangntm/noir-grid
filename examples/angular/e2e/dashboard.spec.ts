@@ -84,7 +84,7 @@ test('moves, resizes and restores focus with the keyboard', async ({
   await expect.poll(readingOrder).toEqual(['activity', 'reference', 'notes']);
 });
 
-test('cancels a keyboard lift after tabbing through and out of a widget', async ({
+test('cancels a keyboard lift on the first Tab and stays idle on the second', async ({
   page,
 }) => {
   await openDashboard(page);
@@ -96,12 +96,15 @@ test('cancels a keyboard lift after tabbing through and out of a widget', async 
   await expect(
     page.getByRole('button', { name: 'Remove Notes' }),
   ).toBeFocused();
-  await expect(notes).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Tab');
   await expect(notes).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('status')).toHaveText(
     'Cancelled. Notes returned to column 6, row 1.',
   );
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Remove Notes' }),
+  ).not.toBeFocused();
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
 });
 
 test('commits a tap-to-place move with Enter and resizes with clicks', async ({

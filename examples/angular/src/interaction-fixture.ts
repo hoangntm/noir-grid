@@ -5,6 +5,7 @@ import {
   NoirGridItem,
   NoirResizeHandleDirective,
 } from '@noir-ui/grid-angular';
+import { UiResizeHandles } from '@/registry/angular/resize-handle/resize-handle';
 import type {
   Direction,
   GridOptions,
@@ -27,6 +28,7 @@ const options: Partial<GridOptions> = {
     NoirGridItem,
     NoirResizeHandleDirective,
     NoirDropSourceDirective,
+    UiResizeHandles,
   ],
   template: `
     <main [attr.dir]="inherited()">
@@ -55,6 +57,17 @@ const options: Partial<GridOptions> = {
             Whole item
             <button type="button" noirResizeHandle>Resize</button>
           </noir-grid-item>
+          <noir-grid-item [id]="'resize-root'" label="Root resize only"
+            >Resize from the root</noir-grid-item
+          >
+          <noir-grid-item
+            [id]="'resize-handle'"
+            label="Handle resize only"
+            handle
+          >
+            <ui-resize-handles />
+          </noir-grid-item>
+          <noir-grid-item [id]="'locked'" label="Locked">Locked</noir-grid-item>
           <noir-grid-item [id]="'anchor'" label="Anchor">Anchor</noir-grid-item>
         </noir-grid>
       </div>
@@ -94,6 +107,25 @@ export class InteractionFixture {
   protected readonly source: LayoutItemInput = { id: 'sample', w: 1, h: 1 };
   protected readonly layout: Layout = [
     { id: 'whole', x: 1, y: 1, w: 2, h: 2 },
+    { id: 'resize-root', x: 0, y: 5, w: 1, h: 1, draggable: false },
+    {
+      id: 'resize-handle',
+      x: 3,
+      y: 7,
+      w: 1,
+      h: 1,
+      draggable: false,
+      resizeHandles: [],
+    },
+    {
+      id: 'locked',
+      x: 0,
+      y: 10,
+      w: 1,
+      h: 1,
+      draggable: false,
+      resizable: false,
+    },
     { id: 'anchor', x: 0, y: 12, w: 1, h: 1, static: true },
   ];
 
