@@ -18,6 +18,10 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "peerDependencies": {
-    "react": ">=19"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@noir-ui/grid-core": "workspace:^"
   }
 }
