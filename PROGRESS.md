@@ -13,7 +13,7 @@ _Last updated: 2026-12-11 (evening)_
 | G2 grid-core | Codex High (+ Codex review) | ✅ Done — PR #3 merged @ 9b9961d: 111 tests, coverage 99%, bench green, 0 deps, 10,366 B (< 11 kB) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
 | G4a React | Codex High | 🔄 PR #4: all review items + D-G4-1/2/3 fixed, CI green (115 unit, 22 Chromium; React 6,460 B under unified recipe). Codex re-review running | `feat/g4a-react` | |
-| G4b Angular | Codex High | 🔄 PR #5 @ 43b8b26: all review items + D-G4/D-G4b fixed, rebased, CI green (118 unit, 19 browser, SSR, axe; adapter 9,854 B). Codex re-review running (`ctx_3a54a46c6215`) | `feat/g4b-angular` | |
+| G4b Angular | Codex High | 🔄 PR #5: re-review (7647101944) found 1 blocker (second drag handle leaves lift active, D-G4-1) + partial B1/S2; G4b fixing (`ctx_4bd795e83543`) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
@@ -76,8 +76,8 @@ _Last updated: 2026-12-11 (evening)_
 | G1 | `ctx_3da91f73b4fb` (task `task_7ff05f47caeb`) — settled: succeeded | codex / gpt-6.2-sol, effort high, service tier default (verified in argv) | 2026-12-11 |
 | G4a | `ctx_451bc154d75d` (task `task_d95a1c09c34d`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | G4b | `ctx_d7d7e6a96562` (task `task_f7a2beef8207`) | codex / gpt-6.2-sol, high | 2026-12-12 |
-| Re-review PR #5 | `ctx_3a54a46c6215` (task `task_de7c2115170e`) | codex / gpt-6.2-sol, high | 2026-12-12 |
-| Re-review PR #4 | see Orca (rereview-pr4) | codex / gpt-6.2-sol, high | 2026-12-12 |
+| ~~Re-review PR #5~~ (done, released) | `ctx_3a54a46c6215` | codex / gpt-6.2-sol, high | 2026-12-12 |
+| Re-review PR #4 | `ctx_8d4c7db27eb6` (task `task_f5d272106ee3`) | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #4~~ (done, released) | `ctx_798fa05a0382` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #5~~ (done, released) | `ctx_1eb13be5df2f` | codex / gpt-6.2-sol, high | 2026-12-12 |
 | ~~Review PR #3~~ (done, released) | `ctx_6801514a3300` (task `task_5778c811454f`; was `ctx_3592200f0b5e`; session 01a26766-69ab-7cc1-b8a4-ae3178ad3715) | codex / gpt-6.2-sol, high | 2026-12-12 |
