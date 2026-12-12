@@ -16,6 +16,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   NoirDragHandleDirective,
   NoirGrid,
+  NoirGridA11y,
   NoirGridDirective,
   NoirGridItem,
   NoirGridItemDirective,
@@ -59,6 +60,16 @@ class BeforeMountDirective {
       [(items)]="items"
       [(layouts)]="layouts"
     >
+      @if (earlierId) {
+        <noir-grid-item
+          data-host="earlier"
+          [id]="earlierId"
+          label="Earlier"
+          handle
+        >
+          <button noirDragHandle></button>
+        </noir-grid-item>
+      }
       @if (firstId) {
         <noir-grid-item
           data-host="first"
@@ -92,6 +103,7 @@ class Host {
   items: Layout = [{ id: 'a', x: 0, y: 0, w: 2, h: 1 }];
   layouts?: ResponsiveLayouts;
   firstId: string | null = 'a';
+  earlierId?: string;
   secondId?: string;
   interactiveResize = false;
 }
@@ -131,6 +143,43 @@ class BeforeMountHost {
       lookup.mockRestore();
     }
   };
+}
+
+@Component({
+  imports: [
+    NoirGridDirective,
+    NoirGridA11y,
+    NoirGridItemDirective,
+    NoirResizeHandleDirective,
+  ],
+  template: `
+    <section noirGrid label="Low-level grid" [items]="items">
+      <div noirGridA11y></div>
+      <div
+        noirGridItem="resize"
+        #item="noirGridItem"
+        label="Resize only"
+        handle
+      >
+        @if (item.resizeKeyboardHandle(); as direction) {
+          <button [noirResizeHandle]="direction"></button>
+        }
+      </div>
+    </section>
+  `,
+})
+class PrimitiveHost {
+  readonly items: Layout = [
+    {
+      id: 'resize',
+      x: 0,
+      y: 0,
+      w: 2,
+      h: 1,
+      draggable: false,
+      resizeHandles: [],
+    },
+  ];
 }
 
 TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -300,6 +349,35 @@ describe('zoneless grid directives', () => {
     expect(read(second)).toEqual({ hidden: false, inert: false });
   });
 
+  test('gives a duplicate inserted before the current host ownership of the item', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { fixture, grid, host, button } = await setup();
+    fixture.componentInstance.earlierId = 'a';
+    fixture.changeDetectorRef.markForCheck();
+    await fixture.whenStable();
+
+    const earlier = host.querySelector<HTMLElement>('[data-host=earlier]')!;
+    const first = host.querySelector<HTMLElement>('[data-host=first]')!;
+    const earlierButton = earlier.querySelector('button')!;
+    expect(earlier.hidden).toBe(false);
+    expect(earlierButton.disabled).toBe(false);
+    expect(first.hidden).toBe(true);
+    expect(first.hasAttribute('inert')).toBe(true);
+    expect(button.disabled).toBe(true);
+    expect(warning).toHaveBeenCalledWith(
+      'noir-grid: duplicate item host for "a".',
+    );
+    key(earlierButton, 'Enter');
+    expect(grid.interaction()?.id).toBe('a');
+    grid.engine.endInteraction(false);
+
+    earlier.before(first);
+    fixture.changeDetectorRef.markForCheck();
+    await fixture.whenStable();
+    expect(first.hidden).toBe(false);
+    expect(earlier.hidden).toBe(true);
+  });
+
   test('publishes changes and announcements before browser mounting without reading focus', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     TestBed.configureTestingModule({
@@ -349,6 +427,29 @@ describe('zoneless grid directives', () => {
     expect(grip.getAttribute('aria-hidden')).toBe('true');
     expect(warning).toHaveBeenCalledWith(
       'noir-grid: use a non-interactive element for noirResizeHandle.',
+    );
+  });
+
+  test('composes the public resize button and live region with low-level directives', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(PrimitiveHost);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const resize = host.querySelector('button')!;
+    expect(resize.getAttribute('data-grid-resize-handle')).toBe('se');
+    expect(resize.getAttribute('aria-label')).toBe('Resize Resize only');
+    expect(resize.tabIndex).toBe(0);
+    const instructions = resize.getAttribute('aria-describedby');
+    expect(
+      host.querySelector(`[id="${instructions}"]`)?.textContent?.trim(),
+    ).toMatch(/^Press Space or Enter/);
+    resize.focus();
+    key(resize, 'Enter');
+    await fixture.whenStable();
+    expect(host.querySelector('[role=status]')?.textContent).toContain(
+      'Picked up Resize only.',
     );
   });
 });

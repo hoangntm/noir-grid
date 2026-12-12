@@ -176,6 +176,46 @@ test('cancels a lost capture, restores layout, and accepts another drag', async 
   );
 });
 
+test('cancels a lift from the second handle on first Tab and restores that handle after commit', async ({
+  page,
+}) => {
+  await openFixture(page);
+  const second = page
+    .getByRole('button', { name: 'Move Multiple handles' })
+    .nth(1);
+  await second.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'true');
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Widget action' }),
+  ).toBeFocused();
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+  await expect(page.getByRole('status')).toHaveText(
+    'Cancelled. Multiple handles returned to column 2, row 11.',
+  );
+  await page.keyboard.press('Tab');
+  await expect(grid(page)).toHaveAttribute('data-grid-interacting', 'false');
+
+  await second.focus();
+  await second.evaluate((element) => {
+    const scrollIntoView = element.scrollIntoView.bind(element);
+    element.scrollIntoView = (options) => {
+      element.setAttribute('data-restored-focus', 'true');
+      scrollIntoView(options);
+    };
+  });
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAttribute('data-restored-focus', 'true');
+  await expect(page.getByRole('status')).toHaveText(
+    /Dropped Multiple handles .* row 10/,
+  );
+});
+
 test.describe('touch drag', () => {
   test.use({ hasTouch: true });
 

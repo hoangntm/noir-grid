@@ -227,7 +227,8 @@ export class NoirGridItemDirective {
     const engine = this.grid.engine;
     switch (command.type) {
       case 'lift':
-        if (!event.repeat) this.lift(this.draggable() ? 'drag' : 'resize');
+        if (!event.repeat)
+          this.lift(this.draggable() ? 'drag' : 'resize', target);
         break;
       case 'drop':
         if (!event.repeat) engine.endInteraction(true);
@@ -254,17 +255,18 @@ export class NoirGridItemDirective {
   }
 
   protected onFocusOut(event: FocusEvent): void {
-    if (
-      this.isLifted() &&
-      !this.grid.tap() &&
-      event.target === this.keyboardTarget()
-    ) {
+    if (event.target === this.grid.keyboardLiftTarget && !this.grid.tap()) {
       this.grid.engine.endInteraction(false);
     }
   }
 
   /** @internal */
-  lift(kind: 'drag' | 'resize', handle?: ResizeHandle, tap = false): void {
+  lift(
+    kind: 'drag' | 'resize',
+    target: HTMLElement,
+    handle?: ResizeHandle,
+    tap = false,
+  ): void {
     const item = this.item();
     if (!item || this.grid.engine.getInteraction()) return;
     const source = handle ? 'pointer' : 'keyboard';
@@ -272,10 +274,12 @@ export class NoirGridItemDirective {
       kind === 'resize'
         ? ({ kind, id: item.id, source, handle } as const)
         : ({ kind, id: item.id, source } as const);
+    if (source === 'keyboard') this.grid.keyboardLiftTarget = target;
     if (this.grid.engine.startInteraction(request)) {
       if (tap) this.grid.tap.set(kind === 'resize' ? 'resize' : 'move');
       this.grid.speak('lifted', item);
     } else {
+      this.grid.keyboardLiftTarget = undefined;
       this.grid.speak('locked', item);
     }
   }

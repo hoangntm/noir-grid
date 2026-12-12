@@ -1153,7 +1153,7 @@ export function useDropSource(
 ### 17.1 Package rules
 
 - Peer dependencies: `@angular/core >=20.0.0`, `@angular/common >=20.0.0` (see `OPEN_QUESTIONS.md` Q4). Dependency: `@noir-ui/grid-core`. Built with ng-packagr (APF). Every directive and component is `standalone` with `ChangeDetectionStrategy.OnPush`.
-- Uses only stable signal APIs: `input()`, `input.required()`, `model()`, `output()`, `computed()`, `effect()`, `signal()`, `afterNextRender()`, `inject()`, `DestroyRef`.
+- Uses stable Angular APIs, including `input()`, `input.required()`, `model()`, `output()`, `computed()`, `effect()`, `signal()`, `afterNextRender()`, `afterEveryRender()`, `inject()`, and `DestroyRef`.
 - Re-exports every public type and helper of grid-core. Ships `./styles.css` like React.
 
 ### 17.2 Directives (primitives, usable as `hostDirectives`)
@@ -1206,12 +1206,13 @@ export class NoirGridItemDirective {
   readonly isStatic: Signal<boolean>;
   readonly isDisplaced: Signal<boolean>;
   readonly resizeHandles: Signal<readonly ResizeHandle[]>;
+  readonly resizeKeyboardHandle: Signal<ResizeHandle | undefined>;
 }
 
 @Directive({ selector: '[noirDragHandle]', standalone: true })       // recommended on <button type="button">
 export class NoirDragHandleDirective {}
 
-@Directive({ selector: '[noirResizeHandle]', standalone: true })    // use a non-interactive host, e.g. <div>
+@Directive({ selector: '[noirResizeHandle]', standalone: true })    // non-interactive grip or native keyboard resize button
 export class NoirResizeHandleDirective {
   readonly handle = input<ResizeHandle, ResizeHandle | ''>('se', {
     alias: 'noirResizeHandle', transform: (v) => (v === '' ? 'se' : v),
@@ -1233,6 +1234,11 @@ export class NoirDropSourceDirective {
 ```
 
 ### 17.3 Components (conveniences)
+
+The exported standalone `NoirGridA11y` component uses the attribute selector
+`[noirGridA11y]`. Include one `<div noirGridA11y></div>` inside a custom
+`NoirGridDirective` host to render the live region and keyboard instructions,
+including during SSR. `NoirGrid` and the registry's `UiGrid` include it.
 
 ```ts
 @Component({
@@ -1268,7 +1274,13 @@ Usage:
 
 Note: bind the item id with `[id]="…"`. A static `id="x"` attribute would also set the DOM `id`.
 
+In handle mode, a resize-only widget uses a named native `<button type="button" noirResizeHandle>` for its keyboard resize target. Use the first effective resize handle, or supply the `se` button when there are no pointer handles. Its keyboard lift is independent of the pointer edge. In whole-item mode, the item root is the keyboard resize target. Both use the resize lift defined in §8.8 and §18.1.
+
 When composing the low-level directives or projecting items into `NoirGrid`, the consumer renders the committed `grid.layout()` in reading order and tracks widgets by ID. The registry's `UiGrid` does this for its item template.
+
+Render the native button when `resizeKeyboardHandle()` returns a direction,
+and bind `[noirResizeHandle]` to that direction. Use non-interactive elements
+for the other pointer grips.
 
 ### 17.4 Behaviour parity
 
@@ -1312,7 +1324,7 @@ Keys are handled only when `event.target` is the keyboard target itself (never w
 | Grid container | `role="region"`, `aria-roledescription="dashboard grid"`, `aria-label` (from `label`; dev warning if missing and no `aria-labelledby`) |
 | Item root | `role="group"`, `aria-roledescription="widget"`, `aria-label="{label}"`. When it is the keyboard target: `tabindex="0"`, `aria-describedby="{instructionsId}"` |
 | Drag handle | native `<button type="button">`, `aria-label="Move {label}"`, `aria-describedby="{instructionsId}"`, `aria-pressed="true\|false"` (lifted state), `disabled` when not draggable |
-| Resize handle | `aria-hidden="true"`, not focusable (keyboard resize via Shift+arrows) |
+| Resize handle | For a resize-only keyboard target in handle mode: native `<button type="button">`, `aria-label="Resize {label}"`, `aria-describedby="{instructionsId}"`, and `aria-pressed` reflecting the lift. Other resize handles are `aria-hidden="true"` and outside the tab order. |
 | Placeholder | `aria-hidden="true"` |
 | Live region | visually hidden `<div role="status" aria-live="assertive" aria-atomic="true">`, one per grid, always in the DOM (including SSR) |
 | Instructions | visually hidden `<div id="{instructionsId}">` with `DEFAULT_ANNOUNCEMENTS.instructions` |

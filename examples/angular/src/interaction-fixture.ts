@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
+  NoirDragHandleDirective,
   NoirDropSourceDirective,
   NoirGrid,
   NoirGridItem,
@@ -28,6 +29,7 @@ const options: Partial<GridOptions> = {
     NoirGridItem,
     NoirResizeHandleDirective,
     NoirDropSourceDirective,
+    NoirDragHandleDirective,
     UiResizeHandles,
   ],
   template: `
@@ -68,6 +70,11 @@ const options: Partial<GridOptions> = {
             <ui-resize-handles />
           </noir-grid-item>
           <noir-grid-item [id]="'locked'" label="Locked">Locked</noir-grid-item>
+          <noir-grid-item [id]="'multi'" label="Multiple handles" handle>
+            <button noirDragHandle>First handle</button>
+            <button noirDragHandle>Second handle</button>
+            <button type="button">Widget action</button>
+          </noir-grid-item>
           <noir-grid-item [id]="'anchor'" label="Anchor">Anchor</noir-grid-item>
         </noir-grid>
       </div>
@@ -126,6 +133,7 @@ export class InteractionFixture {
       draggable: false,
       resizable: false,
     },
+    { id: 'multi', x: 1, y: 10, w: 4, h: 1 },
     { id: 'anchor', x: 0, y: 12, w: 1, h: 1, static: true },
   ];
 

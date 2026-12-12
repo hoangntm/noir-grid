@@ -6,6 +6,7 @@ import {
   InjectionToken,
   Injector,
   NgZone,
+  afterEveryRender,
   afterNextRender,
   computed,
   effect,
@@ -77,6 +78,8 @@ const gridIds = new InjectionToken<() => string>('noir-grid ids', {
     return () => `${appId}-noir-grid-${next++}`;
   },
 });
+
+const DOCUMENT_POSITION_FOLLOWING = 4;
 
 @Directive({
   selector: '[noirGrid]',
@@ -151,6 +154,8 @@ export class NoirGridDirective {
   /** @internal */
   readonly tap = signal<TapMode | null>(null);
   /** @internal */
+  keyboardLiftTarget?: HTMLElement;
+  /** @internal */
   readonly previewItems = computed(
     () => new Map(this.preview().map((item) => [item.id, item])),
   );
@@ -171,7 +176,13 @@ export class NoirGridDirective {
     this.controlVersion();
     const owners = new Map<string, ItemControl>();
     for (const [control, id] of this.controls) {
-      if (!owners.has(id)) owners.set(id, control);
+      const current = owners.get(id);
+      if (
+        !current ||
+        control.element.compareDocumentPosition(current.element) &
+          DOCUMENT_POSITION_FOLLOWING
+      )
+        owners.set(id, control);
     }
     return owners;
   });
@@ -224,6 +235,20 @@ export class NoirGridDirective {
     });
     afterNextRender({
       mixedReadWrite: () => this.zone.runOutsideAngular(() => this.mount()),
+    });
+    afterEveryRender({
+      read: () => {
+        const owners = this.owners();
+        if (
+          owners.size !== this.controls.size &&
+          [...this.controls].some(
+            ([control, id]) =>
+              control.element.compareDocumentPosition(owners.get(id)!.element) &
+              DOCUMENT_POSITION_FOLLOWING,
+          )
+        )
+          this.controlVersion.update((version) => version + 1);
+      },
     });
   }
 
@@ -455,8 +480,10 @@ export class NoirGridDirective {
     interaction: InteractionSnapshot,
     committed: boolean,
   ): void {
-    const { id, kind, origin, placeholder, source, displacedIds } = interaction;
+    const { id, kind, origin, placeholder, displacedIds } = interaction;
     const drop = this.activeDrop;
+    const target = this.keyboardLiftTarget;
+    this.keyboardLiftTarget = undefined;
     this.tap.set(null);
     this.clearPress();
     if (committed && placeholder) {
@@ -465,11 +492,13 @@ export class NoirGridDirective {
         this.speak('dropped', placeholder, { displaced: displacedIds.length });
     } else if (origin) this.speak('cancelled', origin);
 
-    if (this.mounted && committed && source === 'keyboard') {
-      const target = this.control(id)?.keyboardTarget();
-      if (target && this.element.ownerDocument.activeElement === target)
-        this.restoreFocus(id);
-    }
+    if (
+      this.mounted &&
+      committed &&
+      target &&
+      this.element.ownerDocument.activeElement === target
+    )
+      this.restoreFocus(id, target);
   }
 
   private reportDrop(item: LayoutItem, feedback?: DropFeedback): void {
@@ -501,7 +530,7 @@ export class NoirGridDirective {
     this.restoreFocus(nearby.find(({ id }) => remaining.has(id))?.id);
   }
 
-  private restoreFocus(id?: string): void {
+  private restoreFocus(id?: string, initiatingTarget?: HTMLElement): void {
     if (!this.mounted) return;
     const original = this.element.ownerDocument.activeElement;
     afterNextRender(
@@ -511,7 +540,9 @@ export class NoirGridDirective {
           if (doc.activeElement !== original && doc.activeElement !== doc.body)
             return;
           const target =
-            (id && this.control(id)?.keyboardTarget()) || this.element;
+            (initiatingTarget?.isConnected && initiatingTarget) ||
+            (id && this.control(id)?.keyboardTarget()) ||
+            this.element;
           target.focus({ preventScroll: true });
           target.scrollIntoView?.({ block: 'nearest' });
         },
@@ -646,9 +677,7 @@ export class NoirGridDirective {
         top: y - height / 2,
       });
       const item = result.interaction?.placeholder;
-      this.control(interaction.id)
-        ?.keyboardTarget()
-        .focus({ preventScroll: true });
+      this.keyboardLiftTarget?.focus({ preventScroll: true });
       if (item && result.changed) this.speak('moved', item);
       else if (result.blocked) {
         const rect = this.engine.toPixels(origin);

@@ -79,7 +79,8 @@ export class NoirDragHandleDirective {
     if (interaction && interaction.id !== this.item.id()) return;
     event.stopPropagation();
     if (interaction?.source === 'keyboard') grid.engine.endInteraction(true);
-    else if (!interaction) this.item.lift('drag', undefined, true);
+    else if (!interaction)
+      this.item.lift('drag', this.element, undefined, true);
   }
 }
 
@@ -166,7 +167,12 @@ export class NoirResizeHandleDirective {
     event.stopPropagation();
     if (interaction) grid.engine.endInteraction(true);
     else
-      this.item.lift('resize', keyboard ? undefined : this.handle(), !keyboard);
+      this.item.lift(
+        'resize',
+        this.element,
+        keyboard ? undefined : this.handle(),
+        !keyboard,
+      );
   }
 }
 
