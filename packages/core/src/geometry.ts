@@ -1,3 +1,4 @@
+import { freeze } from './primitives.js';
 import type { Direction, GridMetrics, LayoutItem, PixelRect } from './types.js';
 
 export type Rect = Pick<LayoutItem, 'x' | 'y' | 'w' | 'h'>;
@@ -17,7 +18,7 @@ export function computeMetrics(cfg: {
     gap: [gapX, gapY],
     dir = 'ltr',
   } = cfg;
-  return Object.freeze({
+  return freeze({
     measured: containerWidth > 0,
     containerWidth,
     cols,
@@ -34,7 +35,7 @@ export function toPixels(rect: Rect, metrics: GridMetrics): PixelRect {
   const { colWidth, rowHeight, gapX, gapY, containerWidth, dir } = metrics;
   const start = x * (colWidth + gapX);
   const width = w * colWidth + (w - 1) * gapX;
-  return Object.freeze({
+  return freeze({
     left: dir === 'rtl' ? containerWidth - start - width : start,
     top: y * (rowHeight + gapY),
     width,

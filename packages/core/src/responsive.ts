@@ -1,3 +1,4 @@
+import { freeze } from './primitives.js';
 import { fail, record } from './errors.js';
 import {
   EMPTY_LAYOUT,
@@ -34,7 +35,7 @@ export function orderedRecord<T>(
   frozen = false,
 ): Record<string, T> {
   const value = Object.fromEntries(entries);
-  if (frozen) Object.freeze(Object.setPrototypeOf(value, null));
+  if (frozen) freeze(Object.setPrototypeOf(value, null));
   const keys = entries.map(([key]) => key);
   return sameArray(keys, Object.keys(value))
     ? value

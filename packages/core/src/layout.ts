@@ -1,3 +1,4 @@
+import { freeze, isFiniteNumber } from './primitives.js';
 import { describe, fail, record } from './errors.js';
 import { bottom, clamp, overlaps, sameRect } from './geometry.js';
 import type { Rect } from './geometry.js';
@@ -27,8 +28,10 @@ type PlacementConfig = Pick<
 export const geometry = ['x', 'y', 'w', 'h'] as const;
 const limits = ['minW', 'maxW', 'minH', 'maxH'] as const;
 const flags = ['static', 'draggable', 'resizable'] as const;
-export const metadata = [...limits, ...flags, 'resizeHandles', 'data'] as const;
-const fields = ['id', ...geometry, ...metadata] as const;
+export const metadata = /* @__PURE__ */ (() =>
+  [...limits, ...flags, 'resizeHandles', 'data'] as const)();
+const fields = /* @__PURE__ */ (() =>
+  ['id', ...geometry, ...metadata] as const)();
 
 const compareId = (a: LayoutItem, b: LayoutItem) =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -37,7 +40,7 @@ export const readingOrder = (a: LayoutItem, b: LayoutItem) =>
 const columnOrder = (a: LayoutItem, b: LayoutItem) =>
   a.x - b.x || a.y - b.y || compareId(a, b);
 
-export const EMPTY_LAYOUT: Layout = /* @__PURE__ */ Object.freeze([]);
+export const EMPTY_LAYOUT: Layout = /* @__PURE__ */ freeze([]);
 
 export function issue(
   issues: NormalizeIssue[],
@@ -46,7 +49,7 @@ export function issue(
   breakpoint?: string,
 ): void {
   issues.push(
-    Object.freeze({
+    freeze({
       code,
       message: describe(code),
       ...(id === undefined ? {} : { id }),
@@ -72,11 +75,11 @@ export function validateItem(
       optionalPosition && y === undefined ? 0 : y,
       w,
       h,
-    ].every(Number.isFinite) ||
+    ].every(isFiniteNumber) ||
     limits.some(
       (key) =>
         value[key] !== undefined &&
-        !Number.isFinite(value[key]) &&
+        !isFiniteNumber(value[key]) &&
         !(key.startsWith('max') && value[key] === Infinity),
     ) ||
     flags.some(
@@ -142,7 +145,7 @@ export function normalizeItem(
     item[key] = Math.round(n);
     rounded ||= item[key] !== n;
   }
-  if (item.resizeHandles) Object.freeze(item.resizeHandles);
+  if (item.resizeHandles) freeze(item.resizeHandles);
   if (rounded) issue(issues, 'ROUNDED', id, breakpoint);
   if (
     (item.minW ?? -Infinity) > (item.maxW ?? Infinity) ||
@@ -160,7 +163,7 @@ export function normalizeItem(
   const y = Math.max(0, item.y);
   if (x !== item.x || y !== item.y)
     issue(issues, 'CLAMPED_POSITION', id, breakpoint);
-  return Object.freeze(Object.assign(item, { x, y, w, h }));
+  return freeze(Object.assign(item, { x, y, w, h }));
 }
 
 export function sameItem(a: LayoutItem, b: LayoutItem): boolean {
@@ -179,11 +182,11 @@ export function shareLayout(next: Layout, previous: Layout): Layout {
     const candidate = index.get(item.id);
     return candidate && sameItem(candidate, item) ? candidate : item;
   });
-  return sameArray(shared, previous) ? previous : Object.freeze(shared);
+  return sameArray(shared, previous) ? previous : freeze(shared);
 }
 
 function place(item: LayoutItem, x: number, y: number): LayoutItem {
-  return item.x === x && item.y === y ? item : Object.freeze({ ...item, x, y });
+  return item.x === x && item.y === y ? item : freeze({ ...item, x, y });
 }
 
 function seek(
@@ -195,6 +198,16 @@ function seek(
 ): { x: number; y: number } | null {
   const { w, h } = rect;
   let { x, y } = rect;
+  if (minX === maxX) {
+    // Row order permits a single pass through a cascade in a fixed column.
+    for (const other of placed) {
+      if (other.y >= y + h) break;
+      if (other.y + other.h > y && other.x < x + w && x < other.x + other.w) {
+        y = other.y + other.h;
+      }
+    }
+    return y <= maxY && isFiniteNumber(y) ? { x, y } : null;
+  }
   let until = x === minX ? Infinity : y + 1;
   let cursor = 0;
   let active: LayoutItem[] = [];
@@ -220,7 +233,7 @@ function seek(
     }
     // Every position in the row stays blocked until the earliest blocker ends.
     const next = Math.max(y + 1, until);
-    if (next === y || !Number.isFinite(next)) return null;
+    if (next === y || !isFiniteNumber(next)) return null;
     y = next;
     x = minX;
     until = Infinity;
@@ -235,26 +248,11 @@ function resolve(
   horizontal: boolean,
   rise: boolean,
 ): LayoutItem {
-  let { x, y } = item;
-  if (horizontal && item.w < cols) {
-    const position = seek(item, placed, 0, cols - item.w);
-    if (!position) fail('NO_SPACE', { reason: 'maxRows', id: item.id });
-    ({ x, y } = position);
-  } else {
-    // Occupied rows are visited in ascending order so a cascade takes one pass.
-    for (const other of placed) {
-      if (other.y >= y + item.h) break;
-      if (
-        other.y + other.h > y &&
-        other.x < x + item.w &&
-        x < other.x + other.w
-      ) {
-        y = other.y + other.h;
-      }
-    }
-    if (!Number.isFinite(y))
-      fail('NO_SPACE', { reason: 'maxRows', id: item.id });
-  }
+  const position = horizontal
+    ? seek(item, placed, 0, cols - item.w)
+    : seek(item, placed, item.x, item.x);
+  if (!position) fail('NO_SPACE', { reason: 'maxRows', id: item.id });
+  let { x, y } = position;
   if (rise) {
     let floor = 0;
     for (const p of placed) {
@@ -317,7 +315,7 @@ export function reflow(
     );
   }
   if (!pinsPlaced) for (const pin of pinned) insertByRow(placed, pin);
-  return Object.freeze(placed.sort(readingOrder));
+  return freeze(placed.sort(readingOrder));
 }
 
 export function compactLayout(
@@ -401,9 +399,9 @@ export function normalizeLayout(
 ): { layout: Layout; issues: readonly NormalizeIssue[] } {
   validateConfig(cfg.cols, cfg.maxRows, cfg.compact);
   const issues: NormalizeIssue[] = [];
-  return Object.freeze({
+  return freeze({
     layout: normalize(layout, cfg, issues),
-    issues: Object.freeze(issues),
+    issues: freeze(issues),
   });
 }
 
@@ -417,7 +415,7 @@ export function scale(
   const proportional = (cells: number) => {
     const product = cells * toCols;
     return Math.round(
-      Number.isFinite(product)
+      isFiniteNumber(product)
         ? product / fromCols
         : cells * (toCols / fromCols),
     );
@@ -452,7 +450,7 @@ export function findFreePosition(
   const { cols, maxRows = Infinity } = cfg;
   validateConfig(cols, maxRows);
   const { x: fixedX, y: startY } = cfg;
-  if (![w, h, fixedX ?? 0, startY ?? 0].every(Number.isFinite))
+  if (![w, h, fixedX ?? 0, startY ?? 0].every(isFiniteNumber))
     fail('INVALID_ARGUMENT');
   w = clamp(Math.round(w), 1, cols);
   h = clamp(Math.round(h), 1, maxRows);
@@ -466,7 +464,7 @@ export function findFreePosition(
     maxX,
     maxRows - h,
   );
-  return found && Object.freeze({ x: found.x, y: found.y });
+  return found && freeze({ x: found.x, y: found.y });
 }
 
 export function moveTarget(
@@ -475,7 +473,7 @@ export function moveTarget(
   y: number,
   cols: number,
 ): LayoutItem {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) fail('INVALID_ARGUMENT');
+  if (!isFiniteNumber(x) || !isFiniteNumber(y)) fail('INVALID_ARGUMENT');
   return place(
     item,
     clamp(Math.round(x), 0, cols - item.w),
@@ -492,7 +490,7 @@ export function resizeTarget(
   start = false,
   top = false,
 ): LayoutItem {
-  if (!Number.isFinite(w) || !Number.isFinite(h)) fail('INVALID_ARGUMENT');
+  if (!isFiniteNumber(w) || !isFiniteNumber(h)) fail('INVALID_ARGUMENT');
   const { minW, maxW, minH, maxH } = constraints(item, cols, maxRows);
   const end = item.x + item.w;
   const bottom = item.y + item.h;
@@ -503,9 +501,7 @@ export function resizeTarget(
   );
   const x = start ? end - w : item.x;
   const y = top ? bottom - h : item.y;
-  return item.w === w && item.h === h
-    ? item
-    : Object.freeze({ ...item, x, y, w, h });
+  return item.w === w && item.h === h ? item : freeze({ ...item, x, y, w, h });
 }
 
 function pinHops(
@@ -537,32 +533,32 @@ export function applyTarget(
   config: PlacementConfig,
   hopOrigin?: LayoutItem,
 ):
-  | { layout: Layout; reason?: never; blocker?: never }
-  | {
-      layout?: never;
-      reason: 'occupied' | 'static' | 'maxRows';
-      blocker?: LayoutItem;
-    } {
+  | [layout: Layout]
+  | [
+      layout: undefined,
+      reason: 'occupied' | 'static' | 'maxRows',
+      blocker?: LayoutItem,
+    ] {
   const { preventCollision, cols, compact, maxRows } = config;
   const fixed: LayoutItem[] = [];
   const colliders: LayoutItem[] = [];
   for (const item of layout) {
     if (item.id === target.id) continue;
     if (overlaps(item, target)) {
-      if (item.static) return { reason: 'static', blocker: item };
+      if (item.static) return [undefined, 'static', item];
       colliders.push(item);
     } else if (hopOrigin) fixed.push(item);
   }
   if (preventCollision && colliders.length)
-    return { reason: 'occupied', blocker: colliders[0]! };
+    return [undefined, 'occupied', colliders[0]];
   const pinned =
     hopOrigin && colliders.length
       ? pinHops(colliders, fixed, hopOrigin, target, compact === 'horizontal')
       : [target];
   const settled = reflow(layout, cols, compact, pinned, false);
   const result = compactLayout(settled, cols, compact);
-  if (exceedsRows(result, layout, maxRows)) return { reason: 'maxRows' };
-  return { layout: result };
+  if (exceedsRows(result, layout, maxRows)) return [undefined, 'maxRows'];
+  return [result];
 }
 
 export function exceedsRows(

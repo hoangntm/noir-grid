@@ -1,3 +1,4 @@
+import { freeze, isFiniteNumber } from './primitives.js';
 import { fail, record } from './errors.js';
 import { bottom, computeMetrics, toPixels } from './geometry.js';
 import { begin, findItem, requireItem, update } from './interaction.js';
@@ -50,17 +51,17 @@ import type {
 declare function queueMicrotask(callback: () => void): void;
 
 type Entry = {
-  before: ResponsiveLayouts;
-  after: ResponsiveLayouts;
-  reason: ChangeReason;
+  before_: ResponsiveLayouts;
+  after_: ResponsiveLayouts;
+  reason_: ChangeReason;
 };
-type Listener = { callback: (event: GridEvent) => void };
-const IDLE_UPDATE: UpdateResult = /* @__PURE__ */ Object.freeze({
+type Listener = { callback_: (event: GridEvent) => void };
+const IDLE_UPDATE: UpdateResult = /* @__PURE__ */ freeze({
   changed: false,
   blocked: false,
   interaction: null,
 });
-const IDLE_END: EndResult = /* @__PURE__ */ Object.freeze({
+const IDLE_END: EndResult = /* @__PURE__ */ freeze({
   committed: false,
   changed: false,
   item: null,
@@ -87,7 +88,7 @@ export function createGrid(
     config,
     initialIssues,
   );
-  let issues: readonly NormalizeIssue[] = Object.freeze(initialIssues);
+  let issues: readonly NormalizeIssue[] = freeze(initialIssues);
   let metrics = computeMetrics({
     ...placement,
     containerWidth: 0,
@@ -103,15 +104,15 @@ export function createGrid(
   let snapshot: GridSnapshot;
 
   function snapshotFor(version: number): GridSnapshot {
-    const preview = session?.preview ?? layout;
+    const preview = session?.preview_ ?? layout;
     const rows =
       snapshot?.preview === preview ? snapshot.rows : bottom(preview);
-    return Object.freeze({
+    return freeze({
       version,
       layout,
       preview,
       rows,
-      interaction: session?.snapshot ?? null,
+      interaction: session?.snapshot_ ?? null,
       breakpoint: active.name,
       cols: active.cols,
       metrics,
@@ -147,12 +148,12 @@ export function createGrid(
       breakpointChanged ||
       metricsChanged ||
       historyChanged ||
-      (session?.snapshot ?? null) !== previous.interaction
+      (session?.snapshot_ ?? null) !== previous.interaction
     ) {
       snapshot = snapshotFor(previous.version + Number(!deferred));
     }
     function emit(event: GridEvent): void {
-      pending.push(Object.freeze(event));
+      pending.push(freeze(event));
     }
     if (end?.reason === 'interrupted') emit(end);
     if (optionsChanged)
@@ -173,7 +174,7 @@ export function createGrid(
     if (metricsChanged) emit({ type: 'metricsChange', metrics });
     if (historyChanged) emit({ type: 'historyChange', canUndo, canRedo });
     if (normalized) {
-      issues = Object.freeze(normalized);
+      issues = freeze(normalized);
       if (issues.length) emit({ type: 'normalize', issues });
     }
     if (end && end.reason !== 'interrupted') emit(end);
@@ -188,7 +189,7 @@ export function createGrid(
       for (const listener of [...listeners]) {
         if (!listeners.has(listener)) continue;
         try {
-          listener.callback(event);
+          listener.callback_(event);
         } catch (error) {
           queueMicrotask(() => {
             throw error;
@@ -227,7 +228,7 @@ export function createGrid(
 
   function closeInteraction(reason: 'commit' | 'cancel' | 'interrupted') {
     if (!session) return;
-    const interaction = session.snapshot;
+    const interaction = session.snapshot_;
     session = null;
     return {
       type: 'interactionEnd',
@@ -258,9 +259,9 @@ export function createGrid(
       layouts: authored,
       breakpoint: active.name,
       fromInteraction,
-      changedIds: Object.freeze(changedIds),
-      addedIds: Object.freeze(addedIds),
-      removedIds: Object.freeze([...previous.keys()]),
+      changedIds: freeze(changedIds),
+      addedIds: freeze(addedIds),
+      removedIds: freeze([...previous.keys()]),
     };
   }
 
@@ -362,7 +363,7 @@ export function createGrid(
     history: boolean,
   ): void {
     if (history && config.historyLimit) {
-      before.push({ before: authored, after: next, reason });
+      before.push({ before_: authored, after_: next, reason_: reason });
       after.length = 0;
       trim();
     }
@@ -400,21 +401,20 @@ export function createGrid(
     reason: 'move' | 'resize',
   ): boolean {
     const item = requireItem(layout, id);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) fail('INVALID_ARGUMENT');
     const cols = active.cols;
     const moving = reason === 'move';
     const target = moving
       ? moveTarget(item, a, b, cols)
       : resizeTarget(item, a, b, cols, config.maxRows);
     if (target === item) return false;
-    const result = applyTarget(
+    const [result] = applyTarget(
       layout,
       target,
       placement,
       moving ? item : undefined,
     );
-    if (!result.layout) return false;
-    const shared = shareLayout(result.layout, layout);
+    if (!result) return false;
+    const shared = shareLayout(result, layout);
     return shared !== layout && mutation(forActive(shared), reason);
   }
 
@@ -441,9 +441,9 @@ export function createGrid(
     const mapped = draft(authored);
     if (!sameItem(target, item)) {
       if (hasGeometry) {
-        const placed = applyTarget(layout, target, noticesConfig);
-        if (!placed.layout) return false;
-        const shared = shareLayout(placed.layout, layout);
+        const [placed] = applyTarget(layout, target, noticesConfig);
+        if (!placed) return false;
+        const shared = shareLayout(placed, layout);
         if (shared !== layout) mapped[active.name] = shared;
       } else {
         const next = normalize(
@@ -479,7 +479,7 @@ export function createGrid(
     if (!entry) return false;
     const end = closeInteraction('interrupted');
     (undo ? after : before).push(entry);
-    change(undo ? entry.before : entry.after, undo ? 'undo' : 'redo', false);
+    change(undo ? entry.before_ : entry.after_, undo ? 'undo' : 'redo', false);
     publish(undo ? 'undo' : 'redo', end);
     return true;
   }
@@ -487,7 +487,7 @@ export function createGrid(
   return {
     getSnapshot: alive(() => snapshot, true),
     getLayout: alive(() => layout, true),
-    getPreviewLayout: alive(() => session?.preview ?? layout, true),
+    getPreviewLayout: alive(() => session?.preview_ ?? layout, true),
     getLayouts: alive(() => authored, true),
     getItem: alive((id) => findItem(layout, id), true),
     getOptions: alive(() => config, true),
@@ -495,8 +495,8 @@ export function createGrid(
     getCols: alive(() => active.cols, true),
     getMetrics: alive(() => metrics, true),
     getContainerHeight: alive(() => snapshot.containerHeight, true),
-    getPlaceholder: alive(() => session?.snapshot.placeholder ?? null, true),
-    getInteraction: alive(() => session?.snapshot ?? null, true),
+    getPlaceholder: alive(() => session?.snapshot_.placeholder ?? null, true),
+    getInteraction: alive(() => session?.snapshot_ ?? null, true),
     getIssues: alive(() => issues, true),
     toPixels: alive((item) => toPixels(item, metrics), true),
 
@@ -505,7 +505,7 @@ export function createGrid(
       if (next !== config) configure(next, metrics.containerWidth, []);
     }),
     setContainerWidth: alive((width) => {
-      if (!Number.isFinite(width) || width < 0) fail('INVALID_ARGUMENT');
+      if (!isFiniteNumber(width) || width < 0) fail('INVALID_ARGUMENT');
       if (width && width !== metrics.containerWidth) configure(config, width);
     }),
 
@@ -554,13 +554,12 @@ export function createGrid(
           y: input.y === undefined ? undefined : target.y,
         });
         if (!position) fail('NO_SPACE', { reason: 'maxRows', id: target.id });
-        target = Object.freeze({ ...target, ...position });
+        target = freeze({ ...target, ...position });
       }
-      const result = applyTarget(layout, target, placement);
-      if (!result.layout)
-        fail('NO_SPACE', { reason: result.reason, id: target.id });
-      const item = findItem(result.layout, target.id)!;
-      mutation(forActive(result.layout, true), 'add', true, notices);
+      const [result, reason] = applyTarget(layout, target, placement);
+      if (!result) fail('NO_SPACE', { reason: reason, id: target.id });
+      const item = findItem(result, target.id)!;
+      mutation(forActive(result, true), 'add', true, notices);
       return item;
     }),
 
@@ -571,7 +570,7 @@ export function createGrid(
       for (const { name, cols } of breakpoints) {
         if (map[name])
           map[name] = compactLayout(
-            Object.freeze(map[name]!.filter((item) => item.id !== id)),
+            freeze(map[name]!.filter((item) => item.id !== id)),
             cols,
             config.compact,
           );
@@ -588,16 +587,16 @@ export function createGrid(
       if (!session) return false;
       publish(undefined, undefined, undefined, false, {
         type: 'interactionStart',
-        interaction: session.snapshot,
+        interaction: session.snapshot_,
       });
       return true;
     }),
 
     updateInteraction: alive((input) => {
       if (!session) return IDLE_UPDATE;
-      const previous = session.snapshot;
+      const previous = session.snapshot_;
       const result = update(session, input, layout, placement, metrics);
-      const next = session.snapshot;
+      const next = session.snapshot_;
       publish(
         undefined,
         undefined,
@@ -614,23 +613,25 @@ export function createGrid(
 
     endInteraction: alive((commit = true) => {
       if (!session) return IDLE_END;
-      const interaction = session.snapshot;
+      const interaction = session.snapshot_;
       const item = commit ? interaction.placeholder : null;
       const committed = item !== null;
       const changed =
         committed &&
-        session.preview !== layout &&
-        shareLayout(session.preview, layout) !== layout;
+        session.preview_ !== layout &&
+        shareLayout(session.preview_, layout) !== layout;
       const notices =
         committed && interaction.kind === 'drop'
-          ? session.dropIssues
+          ? session.dropIssues_
           : undefined;
-      const next = committed ? forActive(session.preview, !!notices) : authored;
+      const next = committed
+        ? forActive(session.preview_, !!notices)
+        : authored;
       const end = closeInteraction(committed ? 'commit' : 'cancel');
       const reason = interaction.kind === 'drag' ? 'move' : interaction.kind;
       if (changed) change(next, reason, true);
       else authored = next;
-      const result = Object.freeze({
+      const result = freeze({
         committed,
         changed,
         item: committed ? findItem(layout, item.id)! : null,
@@ -663,7 +664,7 @@ export function createGrid(
 
     subscribe: alive((callback) => {
       if (typeof callback !== 'function') fail('INVALID_ARGUMENT');
-      const listener = { callback };
+      const listener = { callback_: callback };
       listeners.add(listener);
       return () => {
         listeners.delete(listener);

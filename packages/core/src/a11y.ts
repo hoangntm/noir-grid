@@ -1,3 +1,4 @@
+import { freeze } from './primitives.js';
 import type { Direction, LayoutItem } from './types.js';
 
 /** Item geometry and accessibility details for a live-region announcement. */
@@ -46,7 +47,7 @@ const placement = (c: AnnouncementContext) => `${position(c)}, ${size(c)}`;
 
 /** Default English announcements and keyboard instructions. */
 export const DEFAULT_ANNOUNCEMENTS: Readonly<Announcements> =
-  /* @__PURE__ */ Object.freeze<Announcements>({
+  /* @__PURE__ */ freeze<Announcements>({
     instructions:
       'Press Space or Enter to pick up. While picked up, use the arrow keys to move, Shift plus arrow keys to resize, Enter to drop, Escape to cancel.',
     lifted: (c) =>

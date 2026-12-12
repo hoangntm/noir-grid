@@ -1,3 +1,4 @@
+import { freeze, isFiniteNumber } from './primitives.js';
 import { fail, record } from './errors.js';
 import {
   bottom,
@@ -31,15 +32,15 @@ import type {
 } from './types.js';
 
 export interface Session {
-  readonly item: LayoutItem;
-  readonly items: ReadonlyMap<string, LayoutItem>;
-  preview: Layout;
-  snapshot: InteractionSnapshot;
-  last?: LayoutItem;
-  readonly dropIssues: NormalizeIssue[];
+  readonly item_: LayoutItem;
+  readonly items_: ReadonlyMap<string, LayoutItem>;
+  preview_: Layout;
+  snapshot_: InteractionSnapshot;
+  last_?: LayoutItem;
+  readonly dropIssues_: NormalizeIssue[];
 }
 
-const EMPTY_IDS: readonly string[] = /* @__PURE__ */ Object.freeze([]);
+const EMPTY_IDS: readonly string[] = /* @__PURE__ */ freeze([]);
 
 export function findItem(layout: Layout, id: string): LayoutItem | undefined {
   return layout.find((item) => item.id === id);
@@ -87,11 +88,11 @@ export function begin(
     }
   }
   return {
-    item,
-    dropIssues,
-    items: new Map(layout.map((it) => [it.id, it])),
-    preview: layout,
-    snapshot: Object.freeze({
+    item_: item,
+    dropIssues_: dropIssues,
+    items_: new Map(layout.map((it) => [it.id, it])),
+    preview_: layout,
+    snapshot_: freeze({
       kind,
       source,
       id: item.id,
@@ -125,7 +126,7 @@ function pointerResize(
     : pixels.height;
   const left = pixels.left + (x < 0 ? pixels.width - width : 0);
   const top = pixels.top + (y < 0 ? pixels.height - height : 0);
-  return Object.freeze({ left, top, width, height });
+  return freeze({ left, top, width, height });
 }
 
 function edge(handle: ResizeHandle, start: string, end: string): number {
@@ -174,24 +175,24 @@ function finishUpdate(
   rect: PixelRect | null,
   blocked: boolean,
 ): UpdateResult {
-  const previous = session.snapshot;
+  const previous = session.snapshot_;
   const changed =
-    preview !== session.preview || placeholder !== previous.placeholder;
+    preview !== session.preview_ || placeholder !== previous.placeholder;
   const rectChanged = !samePixels(rect, previous.rect);
   let displacedIds = previous.displacedIds;
-  if (preview !== session.preview) {
-    displacedIds = Object.freeze(
+  if (preview !== session.preview_) {
+    displacedIds = freeze(
       preview
         .filter((item) => {
-          const origin = session.items.get(item.id);
+          const origin = session.items_.get(item.id);
           return item.id !== previous.id && !!origin && !sameRect(item, origin);
         })
         .map(({ id }) => id),
     );
   }
   if (changed || rectChanged || blocked !== previous.blocked) {
-    session.preview = preview;
-    session.snapshot = Object.freeze({
+    session.preview_ = preview;
+    session.snapshot_ = freeze({
       ...previous,
       placeholder,
       rect: rectChanged ? rect : previous.rect,
@@ -199,7 +200,7 @@ function finishUpdate(
       displacedIds,
     });
   }
-  return Object.freeze({ changed, blocked, interaction: session.snapshot });
+  return freeze({ changed, blocked, interaction: session.snapshot_ });
 }
 
 export function update(
@@ -210,10 +211,10 @@ export function update(
   metrics: GridMetrics,
 ): UpdateResult {
   if (!record(input)) invalid();
-  const { kind, source, placeholder, handle } = session.snapshot;
+  const { kind, source, placeholder, handle } = session.snapshot_;
   const { cols, dir, gapX, gapY, rowHeight, colWidth, containerWidth } =
     metrics;
-  const item = session.item;
+  const item = session.item_;
   const hop = kind === 'drag' ? item : undefined;
   const rtl = dir === 'rtl';
   let rect: PixelRect | undefined;
@@ -222,7 +223,7 @@ export function update(
 
   if (input.type === 'outside') {
     if (kind !== 'drop') invalid();
-    session.last = undefined;
+    session.last_ = undefined;
     return finishUpdate(session, layout, null, null, false);
   }
 
@@ -242,10 +243,10 @@ export function update(
       invalid();
     const gate = op === 'move' ? 'draggable' : 'resizable';
     if (!config[gate] || item[gate] === false) {
-      session.last = undefined;
+      session.last_ = undefined;
       return finishUpdate(
         session,
-        session.preview,
+        session.preview_,
         placeholder,
         toPixels(placeholder, metrics),
         true,
@@ -260,7 +261,7 @@ export function update(
         config.maxRows,
       );
       if (target !== placeholder)
-        result = applyTarget(layout, target, config).layout;
+        result = applyTarget(layout, target, config)[0];
       if (result && sameRect(findItem(result, item.id)!, placeholder))
         result = undefined;
     } else {
@@ -276,20 +277,19 @@ export function update(
       let y = placeholder.y + dy;
       while (x >= 0 && x + w <= cols && y >= 0 && y <= end) {
         const cell = moveTarget(placeholder, x, y, cols);
-        const candidate = applyTarget(layout, cell, config, hop);
+        const [candidate, , p] = applyTarget(layout, cell, config, hop);
         if (
-          candidate.layout &&
-          !sameRect(findItem(candidate.layout, item.id)!, placeholder)
+          candidate &&
+          !sameRect(findItem(candidate, item.id)!, placeholder)
         ) {
-          result = candidate.layout;
+          result = candidate;
           break;
         }
-        const p = candidate.blocker;
         const sameAxis = dx
           ? config.compact === 'horizontal'
           : config.compact === 'vertical';
         const stride = !p
-          ? candidate.layout && sameAxis
+          ? candidate && sameAxis
             ? idleStride(layout, cell, dx !== 0, dx || dy)
             : 1
           : dx > 0
@@ -299,7 +299,7 @@ export function update(
               : dy > 0
                 ? p.y + p.h - y
                 : y + h - p.y;
-        if (!Number.isFinite(stride)) break;
+        if (!isFiniteNumber(stride)) break;
         const nextX = x + dx * stride;
         const nextY = y + dy * stride;
         if (nextX === x && nextY === y) break;
@@ -307,16 +307,16 @@ export function update(
         y = nextY;
       }
     }
-    session.last = undefined;
+    session.last_ = undefined;
   } else {
     const pitchX = colWidth + gapX;
     const pitchY = rowHeight + gapY;
     if (input.type === 'position') {
       const { left, top } = input;
-      if (kind === 'resize' || !Number.isFinite(left) || !Number.isFinite(top))
+      if (kind === 'resize' || !isFiniteNumber(left) || !isFiniteNumber(top))
         invalid();
       const { width, height } = toPixels(item, metrics);
-      rect = Object.freeze({ left, top, width, height });
+      rect = freeze({ left, top, width, height });
       const x = pitchX
         ? (rtl ? containerWidth - left - width : left) / pitchX
         : item.x;
@@ -326,8 +326,8 @@ export function update(
       if (
         kind === 'drop' ||
         (type !== 'cells' && type !== 'pointer') ||
-        !Number.isFinite(dx) ||
-        !Number.isFinite(dy)
+        !isFiniteNumber(dx) ||
+        !isFiniteNumber(dy)
       )
         invalid();
       const dc =
@@ -337,7 +337,7 @@ export function update(
             ? Math.round((rtl ? -dx : dx) / pitchX)
             : 0;
       const dr = Math.round(type === 'cells' ? dy : dy / pitchY);
-      if (!Number.isFinite(dc) || !Number.isFinite(dr)) invalid();
+      if (!isFiniteNumber(dc) || !isFiniteNumber(dr)) invalid();
       if (kind === 'resize') {
         const visual = handle ?? (rtl ? 'sw' : 'se');
         const visualX = edge(visual, 'w', 'e');
@@ -369,7 +369,7 @@ export function update(
         target = moveTarget(item, item.x + dc, item.y + dr, cols);
         if (type === 'pointer') {
           const pixels = toPixels(item, metrics);
-          rect = Object.freeze({
+          rect = freeze({
             ...pixels,
             left: pixels.left + dx,
             top: pixels.top + dy,
@@ -377,23 +377,23 @@ export function update(
         }
       }
     }
-    if (session.last && sameRect(session.last, target)) {
+    if (session.last_ && sameRect(session.last_, target)) {
       return finishUpdate(
         session,
-        session.preview,
+        session.preview_,
         placeholder,
         rect ?? (placeholder && toPixels(placeholder, metrics)),
-        session.snapshot.blocked,
+        session.snapshot_.blocked,
       );
     }
-    result = applyTarget(layout, target, config, hop).layout;
-    session.last = target;
+    result = applyTarget(layout, target, config, hop)[0];
+    session.last_ = target;
   }
 
   const blocked = !result;
   const preview = result
-    ? shareLayout(result, session.preview)
-    : session.preview;
+    ? shareLayout(result, session.preview_)
+    : session.preview_;
   const next = blocked ? placeholder : findItem(preview, item.id)!;
   return finishUpdate(
     session,

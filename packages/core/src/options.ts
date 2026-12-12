@@ -1,8 +1,8 @@
+import { freeze, isFiniteNumber } from './primitives.js';
 import { fail, record } from './errors.js';
 import type { Breakpoint, GridOptions, ResizeHandle } from './types.js';
 
-const handles = 'n s e w ne nw se sw'.split(' ');
-const freeze = Object.freeze;
+const handles = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
 /** Opt-in responsive presets, listed from the largest minimum width first. */
 export const DEFAULT_BREAKPOINTS: readonly Breakpoint[] =
@@ -52,10 +52,10 @@ export function sameArray<T>(
 }
 
 export const cells = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isInteger(n) && n >= 1;
+  Number.isInteger(n) && (n as number) >= 1;
 export const rowLimit = (n: unknown): boolean => n === Infinity || cells(n);
 export const nonnegative = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  isFiniteNumber(n) && (n as number) >= 0;
 const boolean = (n: unknown) => typeof n === 'boolean';
 
 const rules: { [K in keyof GridOptions]?: (value: unknown) => boolean } = {

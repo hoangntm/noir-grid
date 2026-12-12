@@ -5,7 +5,8 @@
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist/index.js",
+    "dist/*.d.ts"
   ],
   "exports": {
     ".": {
@@ -14,7 +15,7 @@
     }
   },
   "scripts": {
-    "build": "tsc --project tsconfig.build.json",
+    "build": "node scripts/build.mjs && tsc --project tsconfig.build.json",
     "typecheck": "tsc --project tsconfig.json",
     "bench": "pnpm run build && node scripts/bench.mjs",
     "size": "node scripts/size.mjs"

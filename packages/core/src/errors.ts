@@ -1,3 +1,4 @@
+import { freeze } from './primitives.js';
 import type { GridErrorCode } from './types.js';
 
 /** Error with a stable code and optional machine-readable context. */
@@ -13,7 +14,7 @@ export class GridError extends Error {
   ) {
     super(message);
     this.code = code;
-    this.details = details && Object.freeze({ ...details });
+    this.details = details && freeze({ ...details });
   }
 }
 
