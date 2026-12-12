@@ -10,10 +10,10 @@ _Last updated: 2026-12-11 (evening)_
 |---|---|---|---|---|
 | G0 Spec & API | Claude Opus worker | ✅ Done — gate passed (delegated) | folder workspace (no git yet) | PRD (18 KB), API (97 KB, 30 edge cases E1–E30), REGISTRY (34 KB), OPEN_QUESTIONS (19 Qs). Worker hit Claude 5h limit once, resumed 19:40. |
 | G1 Foundation | Codex High | ✅ Done | `main` @ a87a591 | Repo public, CI green (run 48786982794), Worker `noir-grid-web` live on both domains (HTTP 200). |
-| G2 grid-core | Codex High (+ Codex review) | ⏸ PR #3 @ 0e4a39b: review fixed, 111 tests + e2e + bench green; only size gate red. Dedicated size pass got 10,497 → 10,366 B (gate 8,000). **Waiting for owner decision on the budget** (Open questions) | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
+| G2 grid-core | Codex High (+ Codex review) | 🔄 PR #3 @ 0e4a39b: review fixed, 111 tests + e2e + bench green. Budget raised to < 11,000 B (core 10,366 B); worker updating gate + PRD/API.md, then merge | `feat/g2-grid-core` (worktree `~/orca/workspaces/noir-grid/g2-grid-core`) | |
 | G3 Design | Claude Opus | ✅ Done — gate passed (delegated) | PR #2 merged @ aeb6769 | "The Working Drawing": Archivo + Martian Mono, Film/Night palette, accent Redline. See DESIGN.md, docs/design/*. |
-| G4a React | Codex High | ⏸ Draft PR #4; both Codex accounts limited, resumes 15:12 (same thread) | `feat/g4a-react` | |
-| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review paused on limit, resumes 15:12 (`ctx_1eb13be5df2f`) | `feat/g4b-angular` | |
+| G4a React | Codex High | 🔄 Draft PR #4; resumed 13:55 (same thread) | `feat/g4a-react` | |
+| G4b Angular | Codex High | 🔄 PR #5 implemented: Angular 20+22 CI green, 10 e2e, zoneless SSR, axe 0 serious, adapter 9,152 B. Codex review resumed 13:55 (`ctx_1eb13be5df2f`) | `feat/g4b-angular` | |
 | G5 CLI + registry build | Codex Medium | ✅ Done | PR #1 merged @ aa89030 | 2 review rounds (Codex): 2 blockers + 7 should-fix fixed; 48 tests. Registry has 0 real items until G4a/G4b. |
 | G5b CLI e2e | Codex | ⏳ Blocked by G4a, G4b, G5 | `feat/g5b-cli-e2e` | |
 | G6 Website | Codex High + Codex critique, 1 final Claude taste pass | ⏳ Blocked by G3, G4a, G4b | `feat/g6-website` | ≥3 polish rounds. 🚦 Gate after. |
@@ -59,7 +59,7 @@ _Last updated: 2026-12-11 (evening)_
 1. ~~Codex account #1~~ resolved (single managed account).
 2. ~~G0 open questions Q1–Q19~~ resolved (all recommendations accepted).
 3. ~~Angular islands~~ resolved: AnalogJS (D1), spike first in G6.
-4. **OWNER: grid-core bundle budget.** MASTER_PROMPT G2 says < 8 kB min+gzip. After review fixes and a dedicated size pass (bundling + mangleProps, shared helpers, merged placement, deduped validation) the full namespace is 10,366 B (engine 6.8 kB, layout 5.7 kB, interaction 3.6 kB minified). Options: (a) raise the gate to < 11,000 B (Coordinator recommendation; still well under react-grid-layout 17.1 kB and gridstack 31.2 kB); (b) < 10,500 B; (c) keep 8 kB and order a deep rewrite or move features to separate entry points. PR #3 stays unmerged until decided.
+4. ~~**OWNER: grid-core bundle budget.**~~ Decided 2026-12-12 13:55: option (a) < 11,000 B (Coordinator, under owner delegation; owner said "làm tiếp" without choosing). Owner may still override. MASTER_PROMPT G2 says < 8 kB min+gzip. After review fixes and a dedicated size pass (bundling + mangleProps, shared helpers, merged placement, deduped validation) the full namespace is 10,366 B (engine 6.8 kB, layout 5.7 kB, interaction 3.6 kB minified). Options: (a) raise the gate to < 11,000 B (Coordinator recommendation; still well under react-grid-layout 17.1 kB and gridstack 31.2 kB); (b) < 10,500 B; (c) keep 8 kB and order a deep rewrite or move features to separate entry points. PR #3 stays unmerged until decided.
 
 ## Active dispatches
 

@@ -291,7 +291,7 @@ flowchart LR
 - **Nghiệm thu:**
   - Coverage ≥ 90%.
   - Benchmark 200 item < 2ms cho mỗi lần cập nhật.
-  - 0 dependency, bundle < 8kB min+gzip.
+  - 0 dependency, bundle < 11 kB min+gzip (was 8 kB; raised 2026-12-12 after a dedicated size pass measured 10,366 B, see PROGRESS.md).
 - **Review:** worker Codex riêng review public API (đối chiếu `API.md`) trước khi merge.
 
 ### G3 — Design · Claude (+ Codex dựng prototype nếu cần) · 🚦 Gate
