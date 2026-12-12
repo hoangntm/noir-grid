@@ -10,10 +10,7 @@ if (Object.keys(manifest.dependencies ?? {}).length > 0) {
   throw new Error('Grid core must have zero runtime dependencies');
 }
 const { outputFiles } = await build({
-  stdin: {
-    contents: `import * as grid from ${JSON.stringify(manifest.name)}; export { grid };`,
-    resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-  },
+  entryPoints: [fileURLToPath(new URL('../dist/index.js', import.meta.url))],
   bundle: true,
   format: 'esm',
   target: 'es2022',

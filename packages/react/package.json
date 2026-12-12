@@ -32,7 +32,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
-    "linkedom": "^0.18.15",
-    "terser": "5.51.4"
+    "linkedom": "^0.18.15"
   }
 }

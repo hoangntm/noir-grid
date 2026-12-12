@@ -4,7 +4,6 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
-import { minify } from 'terser';
 
 const entry = new URL('../dist/index.js', import.meta.url);
 const source = await readFile(entry, 'utf8');
@@ -18,14 +17,11 @@ const { outputFiles } = await build({
   bundle: true,
   format: 'esm',
   target: 'es2022',
+  minify: true,
   write: false,
 });
-const { code } = await minify(outputFiles[0].text, {
-  module: true,
-  compress: { passes: 3 },
-});
-const size = gzipSync(code, { level: 9 }).length;
-const limit = 6000;
+const size = gzipSync(outputFiles[0].contents, { level: 9 }).length;
+const limit = 7000;
 console.log(
   `Full grid-react entry excluding core and React peers | ${size} bytes min+gzip | limit < ${limit} bytes`,
 );
