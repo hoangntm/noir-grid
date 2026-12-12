@@ -1,0 +1,28 @@
+{
+  "name": "@noir-ui/grid-example-next",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/install-registry.mjs && next build",
+    "dev": "node scripts/install-registry.mjs && next dev",
+    "start": "next start",
+    "typecheck": "node scripts/install-registry.mjs && next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@noir-ui/grid-react": "workspace:*",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3"
+  }
+}

@@ -726,12 +726,12 @@ An active interaction ends with `reason: 'interrupted'` when one of these calls 
 
 | Key (item/handle focused) | State | Engine call |
 |---|---|---|
-| `Space` / `Enter` | idle | `startInteraction({kind:'drag', id, source:'keyboard'})` (`false` → announce *locked*) |
-| `ArrowUp/Down/Left/Right` | lifted | `updateInteraction({type:'step', dx, dy, op:'move'})` (horizontal mirrored in RTL, §18.1) |
+| `Space` / `Enter` | idle | Start a keyboard drag if draggable, or a keyboard resize if only resizable. Pass `source:'keyboard'` to `startInteraction`. If neither is allowed or starting returns `false`, announce *locked*. |
+| `ArrowUp/Down/Left/Right` | lifted | `updateInteraction({type:'step', dx, dy, op})` with `op:'move'` in a drag lift or `op:'resize'` in a resize lift (horizontal mirrored in RTL, §18.1). |
 | `Shift` + Arrow | lifted | `updateInteraction({type:'step', dx, dy, op:'resize'})` |
 | `Enter` / `Space` | lifted | `endInteraction(true)` |
 | `Escape` | lifted | `endInteraction(false)` |
-| focus leaves the item (blur) | lifted | `endInteraction(false)` |
+| focus leaves the keyboard target that started the lift | keyboard lift | `endInteraction(false)`, including when the next target is another control inside the same widget. |
 
 Adapters SHOULD use `resolveKeyboardCommand` (§18.6) instead of hand-written key handling.
 
@@ -966,7 +966,7 @@ See `GridEvent` in §3.4. Payload objects are frozen. Every event carries curren
 - **0 runtime dependencies.** `"sideEffects": false`. ESM only (`"type": "module"`, `exports` with `types` + `default`), ES2022 target, `.d.ts` included.
 - No DOM types (tsconfig `lib: ["ES2022"]`), no `window`/`document`/`process` references, no timers, no top-level side effects, named exports only.
 - Pure helpers and a11y helpers live in separate modules so unused ones are tree-shaken.
-- Size: **< 11 kB min+gzip** for `import * as grid from '@noir-ui/grid-core'`, enforced in CI with esbuild and gzip ([rationale](./PRD.md#6-competitive-comparison)).
+- CI measures each package's full published entry with esbuild (`bundle: true`, `format: 'esm'`, `target: 'es2022'`, `minify: true`, production `NODE_ENV` where applicable), then gzips the result at level 9. The adapter checks externalize their framework peers and `@noir-ui/grid-core`. Budgets are strictly under **11,000 bytes** for core, **7,000 bytes** for React, and **10,000 bytes** for Angular.
 - No `any` in public types (MASTER_PROMPT §9).
 
 ---
@@ -1045,7 +1045,7 @@ export const DEFAULT_DRAG_CANCEL =
 
 ```ts
 export interface UseGridItemOptions {
-  /** true: only the drag handle starts pointer drags and receives keyboard focus. Default false (whole item). */
+  /** true: pointer drags start on the drag handle, and the keyboard target is a handle. Default false (whole item). */
   handle?: boolean;
   /** Accessible name used in announcements and aria-label. Default `Widget ${id}` + dev warning. */
   label?: string;
@@ -1056,8 +1056,9 @@ export interface UseGridItemReturn {
   style: React.CSSProperties;                      // §16.5
   rootProps: React.HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>;
   dragHandleProps: React.ButtonHTMLAttributes<HTMLButtonElement> & Record<`data-${string}`, string | undefined>;
-  getResizeHandleProps(handle: ResizeHandle): React.HTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>;
+  getResizeHandleProps(handle: ResizeHandle): React.ButtonHTMLAttributes<HTMLElement> & Record<`data-${string}`, string | undefined>;
   resizeHandles: readonly ResizeHandle[];          // effective handles; [] when not resizable
+  keyboardResizeHandle: ResizeHandle | undefined;  // keyboard resize button in handle mode for a resize-only item
   isDragging: boolean;   // pointer or keyboard drag of THIS item
   isResizing: boolean;
   isLifted: boolean;     // keyboard or tap-to-place lifted state
@@ -1074,7 +1075,7 @@ It must be called inside `<Grid>` (context), otherwise it throws `Error('useGrid
 
 `dragHandleProps` (for a `<button type="button">`) contains: `type="button"`, `aria-label="Move {label}"`, `aria-describedby`, `aria-pressed={isLifted}`, `onPointerDown`, `onKeyDown`, `onClick` (tap-to-place, §18.3), `onBlur`, `data-grid-drag-handle=""`, `style={{ touchAction: 'none', cursor: 'grab' }}`. A non-draggable item gets `disabled` + `aria-disabled`.
 
-`getResizeHandleProps(h)` contains: `aria-hidden="true"`, `onPointerDown`, `onClick` (tap-to-place resize), `data-grid-resize-handle={h}`, `style={{ touchAction: 'none', cursor: <h>-resize }}`. Resize handles are **not focusable**; keyboard resizing is Shift+arrows (§18.1).
+`getResizeHandleProps(h)` contains `onPointerDown`, `onClick` (tap-to-place resize), `data-grid-resize-handle={h}` and `style={{ touchAction: 'none', cursor: <h>-resize }}`. For a resize-only widget in handle mode, `keyboardResizeHandle` identifies the first effective resize handle (or `se` when there are no pointer handles). Render that handle as a focusable `<button type="button">` with the returned accessible name, description, pressed state, and keyboard and blur handlers. Other resize handles are `aria-hidden="true"` and outside the tab order. A resize-only widget in whole-item mode uses the item root as its keyboard target. Both targets enter a keyboard resize lift with Space or Enter (§18.1).
 
 ### 16.4 Components (headless)
 
@@ -1094,7 +1095,7 @@ export interface GridItemProps extends React.HTMLAttributes<HTMLDivElement>, Use
 export const GridItem: React.ForwardRefExoticComponent<GridItemProps & React.RefAttributes<HTMLDivElement>>;
 
 export const DragHandle: React.ForwardRefExoticComponent<React.ButtonHTMLAttributes<HTMLButtonElement> & React.RefAttributes<HTMLButtonElement>>;
-export const ResizeHandle: React.ForwardRefExoticComponent<{ handle?: ResizeHandle } & React.HTMLAttributes<HTMLDivElement> & React.RefAttributes<HTMLDivElement>>;
+export const ResizeHandle: React.ForwardRefExoticComponent<{ handle?: ResizeHandle } & React.HTMLAttributes<HTMLElement> & React.RefAttributes<HTMLElement>>;
 export const GridPlaceholder: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLDivElement> & React.RefAttributes<HTMLDivElement>>;
 
 export function useGridContext(): UseGridReturn;                              // throws outside <Grid>
@@ -1205,6 +1206,7 @@ export class NoirGridItemDirective {
   readonly isStatic: Signal<boolean>;
   readonly isDisplaced: Signal<boolean>;
   readonly resizeHandles: Signal<readonly ResizeHandle[]>;
+  readonly resizeKeyboardHandle: Signal<ResizeHandle | undefined>;
 }
 
 @Directive({ selector: '[noirDragHandle]', standalone: true })       // recommended on <button type="button">
@@ -1266,6 +1268,8 @@ Usage:
 
 Note: bind the item id with `[id]="…"`. A static `id="x"` attribute would also set the DOM `id`.
 
+In handle mode, a resize-only widget uses a named native `<button type="button" noirResizeHandle>` for its keyboard resize target. Use the first effective resize handle, or supply the `se` button when there are no pointer handles. Its keyboard lift is independent of the pointer edge. In whole-item mode, the item root is the keyboard resize target. Both use the resize lift defined in §8.8 and §18.1.
+
 ### 17.4 Behaviour parity
 
 The host attributes, ARIA, `data-*` attributes, CSS classes, pointer behaviour (§16.6), positioning and SSR (§16.5), keyboard (§18) and announcements are **identical** to React. Host bindings implement them. Children are found through DI: `NoirGridItemDirective` injects `NoirGridDirective`, and the handle directives inject `NoirGridItemDirective`.
@@ -1287,15 +1291,15 @@ Sync rules: an `effect()` on `items`/`layouts` calls `engine.setLayout(value)` w
 
 | Key | When | Action |
 |---|---|---|
-| `Tab` / `Shift+Tab` | always | Move between item keyboard targets in reading order (handle when `handle` mode, else item root) |
-| `Space` or `Enter` | idle, target focused | Lift (keyboard drag). Not eligible → announce *locked* |
-| `ArrowLeft/Right` | lifted | Move one column. **LTR:** Right = `dx +1`. **RTL:** Right = `dx −1` (visual direction preserved) |
-| `ArrowUp/Down` | lifted | Move one row (`dy ∓1`) |
-| `Shift` + `ArrowRight/Left` | lifted | Width ±1. Grow = the arrow pointing toward the inline-end edge (Right in LTR, Left in RTL) |
-| `Shift` + `ArrowDown/Up` | lifted | Height +1 / −1 |
+| `Tab` / `Shift+Tab` | always | Follow the page tab order. Grid targets are in reading order: the move handle, the resize-only handle, or the item root in whole-item mode. |
+| `Space` or `Enter` | idle, target focused | Lift to drag if draggable, or lift to resize if only resizable. If neither is enabled, announce *locked* on attempted activation. |
+| `ArrowLeft/Right` | drag lift | Move one column. **LTR:** Right = `dx +1`. **RTL:** Right = `dx −1` (visual direction preserved) |
+| `ArrowUp/Down` | drag lift | Move one row (`dy ∓1`) |
+| `Shift` + `ArrowRight/Left` in a drag lift, or `ArrowRight/Left` with optional Shift in a resize lift | lifted | Width ±1. Grow = the arrow pointing toward the inline-end edge (Right in LTR, Left in RTL) |
+| `Shift` + `ArrowDown/Up` in a drag lift, or `ArrowDown/Up` with optional Shift in a resize lift | lifted | Height +1 / −1 |
 | `Enter` or `Space` | lifted | Drop (commit) |
 | `Escape` | lifted, or during a pointer drag | Cancel, returning to origin |
-| focus leaves | lifted | Cancel |
+| focus leaves the keyboard target that started the lift | keyboard lift | Cancel and restore the origin, even when focus moves within the same widget. |
 
 Keys are handled only when `event.target` is the keyboard target itself (never when typing in a child input). Handled keys call `preventDefault()` (arrows must not scroll the page). Modifier combinations other than Shift (Ctrl, Alt, Meta) are not handled. Undo/redo shortcuts are **not** bound by default (OPEN_QUESTIONS Q12).
 
@@ -1306,7 +1310,7 @@ Keys are handled only when `event.target` is the keyboard target itself (never w
 | Grid container | `role="region"`, `aria-roledescription="dashboard grid"`, `aria-label` (from `label`; dev warning if missing and no `aria-labelledby`) |
 | Item root | `role="group"`, `aria-roledescription="widget"`, `aria-label="{label}"`. When it is the keyboard target: `tabindex="0"`, `aria-describedby="{instructionsId}"` |
 | Drag handle | native `<button type="button">`, `aria-label="Move {label}"`, `aria-describedby="{instructionsId}"`, `aria-pressed="true\|false"` (lifted state), `disabled` when not draggable |
-| Resize handle | `aria-hidden="true"`, not focusable (keyboard resize via Shift+arrows) |
+| Resize handle | For a resize-only keyboard target in handle mode: native `<button type="button">`, `aria-label="Resize {label}"`, `aria-describedby="{instructionsId}"`, and `aria-pressed` reflecting the lift. Other resize handles are `aria-hidden="true"` and outside the tab order. |
 | Placeholder | `aria-hidden="true"` |
 | Live region | visually hidden `<div role="status" aria-live="assertive" aria-atomic="true">`, one per grid, always in the DOM (including SSR) |
 | Instructions | visually hidden `<div id="{instructionsId}">` with `DEFAULT_ANNOUNCEMENTS.instructions` |
@@ -1370,9 +1374,10 @@ When adapters announce:
 
 ### 18.5 Focus management
 
-- The keyboard target keeps focus throughout a keyboard interaction. After commit, the adapter re-renders in reading order and **restores focus** to the same item's keyboard target (`focus({ preventScroll: true })`, then `scrollIntoView({ block: 'nearest' })`).
+- A keyboard lift cancels and announces the return to origin when focus leaves the exact target that started it, including when focus moves to a control inside the same widget. After commit, the adapter re-renders in reading order and **restores focus** to the same item's keyboard target (`focus({ preventScroll: true })`, then `scrollIntoView({ block: 'nearest' })`).
+- A tap-to-place move restores focus to the move handle after a destination click so Enter can commit.
 - After a pointer drag, focus is not moved.
-- If the focused item is removed: focus moves to the next item in reading order, else the previous one, else the grid container (`tabindex="-1"`, programmatic focus only).
+- If the focused item is removed, focus moves to the first eligible keyboard target after it in reading order, then searches backward, then falls back to the grid container (`tabindex="-1"`, programmatic focus only).
 - After a toolbox add (keyboard), focus moves to the new item's keyboard target.
 - Focus indicator: `:focus-visible` outline ≥ 2 px with ≥ 3:1 contrast against adjacent colours (WCAG 2.4.7 / 2.4.11 / 2.4.13), via `--grid-focus-ring`. The lifted state is also shown visually (`data-lifted`), not by colour alone.
 - Target size: drag handles and resize-handle hit areas are ≥ 24 × 24 CSS px (WCAG 2.5.8), even if the visible glyph is smaller.

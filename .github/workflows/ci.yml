@@ -36,4 +36,5 @@ jobs:
       - run: pnpm --filter @noir-ui/grid-core bench --ci
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
+      - run: pnpm --filter @noir-ui/grid-react size
       - run: pnpm --filter @noir-ui/grid-core size

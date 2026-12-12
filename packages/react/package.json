@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "files": [
     "dist"
   ],
@@ -11,13 +13,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./styles.css": "./dist/styles.css"
   },
   "scripts": {
-    "build": "tsc --project tsconfig.build.json",
+    "build": "node scripts/build.mjs && tsc --project tsconfig.build.json && node scripts/styles.mjs",
+    "size": "node scripts/size.mjs",
     "typecheck": "tsc --project tsconfig.json"
   },
   "peerDependencies": {
-    "react": ">=19"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@noir-ui/grid-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15"
   }
 }

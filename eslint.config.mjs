@@ -7,6 +7,8 @@ export default defineConfig(
   globalIgnores([
     '**/dist/',
     '**/.astro/',
+    '**/.next/',
+    'examples/next/components/noir-grid/',
     '**/.angular/',
     '**/.turbo/',
     '**/.wrangler/',

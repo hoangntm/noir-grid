@@ -151,7 +151,7 @@ The Angular `type` values match React (`registry:component`, `registry:hook` for
         { "path": "grid/grid.tsx", "type": "registry:component", "target": "@components/noir-grid/grid.tsx" }
       ],
       "categories": ["grid"],
-      "meta": { "framework": "react" },
+      "meta": { "framework": "react", "react": ">=19.0.0" },
       "docs": "Docs: https://grid.noir.io.vn/docs/react"
     }
   ]

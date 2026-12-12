@@ -1,0 +1,11 @@
+@import '@fontsource-variable/archivo/wght.css';
+@import '@fontsource-variable/martian-mono/wght.css';
+@import 'tailwindcss';
+@import '../components/noir-grid/grid-theme.css';
+
+body {
+  background: #f3f4f5;
+  color: var(--grid-item-fg);
+  font-family: 'Archivo Variable', sans-serif;
+  --grid-mono: 'Martian Mono Variable', ui-monospace, monospace;
+}
