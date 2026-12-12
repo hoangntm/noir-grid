@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Angular adapter (framework and core external)",
+    "path": ".turbo/size/angular.mjs",
+    "gzip": true,
+    "limit": "9999 B"
+  }
+]

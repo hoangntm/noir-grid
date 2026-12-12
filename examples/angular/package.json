@@ -1,0 +1,29 @@
+{
+  "name": "@noir-ui/grid-example-angular",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "ng build",
+    "typecheck": "ngc --noEmit -p tsconfig.app.json",
+    "start": "ng serve"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/platform-server": "22.3.3",
+    "@angular/router": "22.3.3",
+    "@angular/ssr": "22.3.1",
+    "@noir-ui/grid-angular": "workspace:*",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.1",
+    "@angular/cli": "22.3.1",
+    "@angular/compiler-cli": "22.3.3",
+    "@tailwindcss/postcss": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "~6.0.3"
+  }
+}

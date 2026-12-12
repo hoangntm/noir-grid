@@ -1,0 +1,42 @@
+name: Angular
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: Angular ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [20, 22]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the adapter with Angular 20
+        if: matrix.version == 20
+        run: pnpm run build --filter=@noir-ui/grid-angular
+      - name: Verify Angular 20 zoneless directives
+        if: matrix.version == 20
+        run: pnpm test --project angular
+      - name: Check the Angular package size
+        if: matrix.version == 20
+        run: pnpm --filter @noir-ui/grid-angular size
+      - name: Install Chromium
+        if: matrix.version == 22
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Verify Angular 22 SSR and zoneless interactions
+        if: matrix.version == 22
+        run: pnpm e2e:angular

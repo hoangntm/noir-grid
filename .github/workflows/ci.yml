@@ -35,5 +35,5 @@ jobs:
           test -s apps/web/dist/schema/index.json
       - run: pnpm --filter @noir-ui/grid-core bench --ci
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - run: pnpm exec playwright test
       - run: pnpm --filter @noir-ui/grid-core size
