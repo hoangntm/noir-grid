@@ -89,8 +89,13 @@ export function visibleLayout(
   breakpoints: readonly Breakpoint[],
   active: Breakpoint,
   options: GridOptions,
+  issues: NormalizeIssue[] = [],
 ): Layout {
-  if (authored[active.name]) return authored[active.name]!;
+  const stored = authored[active.name];
+  if (stored) {
+    checkOverflow(stored, options.maxRows, issues, active.name);
+    return stored;
+  }
   const source = sourceOrder(breakpoints, active).find(
     (bp) => authored[bp.name],
   );
@@ -98,8 +103,8 @@ export function visibleLayout(
     ? normalize(
         authored[source.name]!,
         { ...options, cols: active.cols },
-        [],
-        undefined,
+        issues,
+        active.name,
         source.cols,
       )
     : EMPTY_LAYOUT;

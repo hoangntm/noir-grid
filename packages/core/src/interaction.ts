@@ -1,5 +1,12 @@
-import { fail } from './errors.js';
-import { bottom, clamp, samePixels, sameRect, toPixels } from './geometry.js';
+import { fail, record } from './errors.js';
+import {
+  bottom,
+  clamp,
+  overlaps,
+  samePixels,
+  sameRect,
+  toPixels,
+} from './geometry.js';
 import {
   applyTarget,
   constraints,
@@ -16,6 +23,7 @@ import type {
   InteractionUpdate,
   Layout,
   LayoutItem,
+  NormalizeIssue,
   PixelRect,
   ResizeHandle,
   StartInteraction,
@@ -28,6 +36,7 @@ export interface Session {
   preview: Layout;
   snapshot: InteractionSnapshot;
   last?: LayoutItem;
+  readonly dropIssues: NormalizeIssue[];
 }
 
 const EMPTY_IDS: readonly string[] = /* @__PURE__ */ Object.freeze([]);
@@ -46,7 +55,14 @@ export function begin(
   options: GridOptions,
   metrics: GridMetrics,
 ): Session | null {
+  if (!record(start)) invalid();
   const { kind, source = 'pointer' } = start;
+  if (
+    !['drag', 'resize', 'drop'].includes(kind) ||
+    !['pointer', 'keyboard'].includes(source)
+  )
+    invalid();
+  const dropIssues: NormalizeIssue[] = [];
   let origin: LayoutItem | null = null;
   let handle: ResizeHandle | null = null;
   let item: LayoutItem;
@@ -55,7 +71,7 @@ export function begin(
       { ...start.item, x: 0, y: 0 },
       metrics.cols,
       options.maxRows,
-      [],
+      dropIssues,
     );
     if (findItem(layout, item.id)) duplicate(item.id);
   } else {
@@ -72,6 +88,7 @@ export function begin(
   }
   return {
     item,
+    dropIssues,
     items: new Map(layout.map((it) => [it.id, it])),
     preview: layout,
     snapshot: Object.freeze({
@@ -119,6 +136,37 @@ function invalid(): never {
   return fail('INVALID_ARGUMENT');
 }
 
+function idleStride(
+  layout: Layout,
+  target: LayoutItem,
+  horizontal: boolean,
+  step: number,
+): number {
+  const axis = horizontal ? 'x' : 'y';
+  const size = horizontal ? 'w' : 'h';
+  const at = target[axis];
+  let next = Infinity;
+  for (const item of layout) {
+    if (item.id === target.id) continue;
+    if (overlaps(target, item)) return 1;
+    const start = item[axis];
+    // Before the next ordering or collision boundary, settling and compaction
+    // see the same relative order and empty target, so the result is constant.
+    for (const y of [
+      start - target[size] + 1,
+      start - 1,
+      start,
+      start + 1,
+      start + item[size] - 1,
+      start + item[size],
+    ]) {
+      const distance = (y - at) * step;
+      if (distance > 0) next = Math.min(next, distance);
+    }
+  }
+  return next;
+}
+
 function finishUpdate(
   session: Session,
   preview: Layout,
@@ -158,18 +206,13 @@ export function update(
   session: Session,
   input: InteractionUpdate,
   layout: Layout,
-  options: GridOptions,
+  config: GridOptions,
   metrics: GridMetrics,
 ): UpdateResult {
+  if (!record(input)) invalid();
   const { kind, source, placeholder, handle } = session.snapshot;
   const { cols, dir, gapX, gapY, rowHeight, colWidth, containerWidth } =
     metrics;
-  const config = {
-    cols,
-    maxRows: options.maxRows,
-    compact: options.compact,
-    preventCollision: options.preventCollision,
-  };
   const item = session.item;
   const hop = kind === 'drag' ? item : undefined;
   const rtl = dir === 'rtl';
@@ -192,6 +235,22 @@ export function update(
       ![-1, 0, 1].includes(dy)
     )
       invalid();
+    if (
+      (op !== 'move' && op !== 'resize') ||
+      (op === 'move' && (dx === 0) === (dy === 0))
+    )
+      invalid();
+    const gate = op === 'move' ? 'draggable' : 'resizable';
+    if (!config[gate] || item[gate] === false) {
+      session.last = undefined;
+      return finishUpdate(
+        session,
+        session.preview,
+        placeholder,
+        toPixels(placeholder, metrics),
+        true,
+      );
+    }
     if (op === 'resize') {
       target = resizeTarget(
         placeholder,
@@ -205,7 +264,6 @@ export function update(
       if (result && sameRect(findItem(result, item.id)!, placeholder))
         result = undefined;
     } else {
-      if (op !== 'move' || (dx === 0) === (dy === 0)) invalid();
       const { w, h } = placeholder;
       const end =
         dy > 0
@@ -217,12 +275,8 @@ export function update(
       let x = placeholder.x + dx;
       let y = placeholder.y + dy;
       while (x >= 0 && x + w <= cols && y >= 0 && y <= end) {
-        const candidate = applyTarget(
-          layout,
-          moveTarget(placeholder, x, y, cols),
-          config,
-          hop,
-        );
+        const cell = moveTarget(placeholder, x, y, cols);
+        const candidate = applyTarget(layout, cell, config, hop);
         if (
           candidate.layout &&
           !sameRect(findItem(candidate.layout, item.id)!, placeholder)
@@ -231,8 +285,13 @@ export function update(
           break;
         }
         const p = candidate.blocker;
+        const sameAxis = dx
+          ? config.compact === 'horizontal'
+          : config.compact === 'vertical';
         const stride = !p
-          ? 1
+          ? candidate.layout && sameAxis
+            ? idleStride(layout, cell, dx !== 0, dx || dy)
+            : 1
           : dx > 0
             ? p.x + p.w - x
             : dx < 0
@@ -240,6 +299,7 @@ export function update(
               : dy > 0
                 ? p.y + p.h - y
                 : y + h - p.y;
+        if (!Number.isFinite(stride)) break;
         const nextX = x + dx * stride;
         const nextY = y + dy * stride;
         if (nextX === x && nextY === y) break;
@@ -277,6 +337,7 @@ export function update(
             ? Math.round((rtl ? -dx : dx) / pitchX)
             : 0;
       const dr = Math.round(type === 'cells' ? dy : dy / pitchY);
+      if (!Number.isFinite(dc) || !Number.isFinite(dr)) invalid();
       if (kind === 'resize') {
         const visual = handle ?? (rtl ? 'sw' : 'se');
         const visualX = edge(visual, 'w', 'e');

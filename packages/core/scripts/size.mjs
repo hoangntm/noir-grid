@@ -1,5 +1,6 @@
 import console from 'node:console';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
@@ -9,7 +10,10 @@ if (Object.keys(manifest.dependencies ?? {}).length > 0) {
   throw new Error('Grid core must have zero runtime dependencies');
 }
 const { outputFiles } = await build({
-  entryPoints: [manifest.exports['.'].default],
+  stdin: {
+    contents: `import * as grid from ${JSON.stringify(manifest.name)}; export { grid };`,
+    resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+  },
   bundle: true,
   format: 'esm',
   target: 'es2022',

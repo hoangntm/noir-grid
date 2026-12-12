@@ -355,7 +355,7 @@ export interface GridEngine {
   getPlaceholder(): LayoutItem | null;
   /** Read the active interaction. */
   getInteraction(): InteractionSnapshot | null;
-  /** Issues from the most recent normalizing call (createGrid, setLayout, restore, setOptions, addItem, updateItem). */
+  /** Issues from the most recent normalization, including committed drops and breakpoint activation. */
   getIssues(): readonly NormalizeIssue[];
   /** Pixel rect for any cell rect using current metrics (§5.3). Pure. */
   toPixels(rect: Pick<LayoutItem, 'x' | 'y' | 'w' | 'h'>): PixelRect;

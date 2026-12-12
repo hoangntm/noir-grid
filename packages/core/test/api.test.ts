@@ -568,13 +568,20 @@ test('serialization has canonical known fields, safe breakpoint keys, data shari
     { version: 1, layouts: [] },
     { version: 1, layouts: { a: { cols: '4', items: [] } } },
     { version: 1, layouts: { a: { cols: 0, items: [] } } },
-    { version: 1, layouts: { a: { cols: 2, items: [null] } } },
   ]) {
     expect(isSerializedLayout(input)).toBe(false);
     expect(() => migrateSerialized(input)).toThrow(
       expect.objectContaining({ code: 'INVALID_SERIALIZED' }),
     );
   }
+  const malformedItem = {
+    version: 1,
+    layouts: { a: { cols: 2, items: [null] } },
+  };
+  expect(isSerializedLayout(malformedItem)).toBe(false);
+  expect(() => migrateSerialized(malformedItem)).toThrow(
+    expect.objectContaining({ code: 'INVALID_ITEM' }),
+  );
   expect(() => migrateSerialized({ version: 2 })).toThrow(
     expect.objectContaining({ code: 'UNSUPPORTED_VERSION' }),
   );

@@ -38,8 +38,6 @@ const columnOrder = (a: LayoutItem, b: LayoutItem) =>
   a.x - b.x || a.y - b.y || compareId(a, b);
 
 export const EMPTY_LAYOUT: Layout = /* @__PURE__ */ Object.freeze([]);
-export const EMPTY_ISSUES: readonly NormalizeIssue[] =
-  /* @__PURE__ */ Object.freeze([]);
 
 export function issue(
   issues: NormalizeIssue[],
@@ -198,26 +196,34 @@ function seek(
   const { w, h } = rect;
   let { x, y } = rect;
   let until = x === minX ? Infinity : y + 1;
+  let cursor = 0;
+  let active: LayoutItem[] = [];
   while (y <= maxY) {
-    const candidate = { x, y, w, h };
-    let right = x;
-    for (const item of placed) {
-      const end = item.x + item.w;
-      if (end > right && overlaps(item, candidate)) {
-        right = end;
-        until = Math.min(until, item.y + item.h);
+    // Advance through the row-sorted layout once. Only rectangles crossing
+    // the current vertical span can block an inline position.
+    active = active.filter((item) => item.y + item.h > y);
+    while (placed[cursor] && placed[cursor]!.y < y + h) {
+      const item = placed[cursor++]!;
+      if (item.y + item.h > y) active.push(item);
+    }
+    while (x <= maxX) {
+      let right = x;
+      for (const item of active) {
+        const end = item.x + item.w;
+        if (end > right && item.x < x + w) {
+          right = end;
+          until = Math.min(until, item.y + item.h);
+        }
       }
+      if (right === x) return { x, y };
+      x = right;
     }
-    if (right === x) return candidate;
-    x = right;
-    if (x > maxX) {
-      // Every position in the row stays blocked until the earliest blocker ends.
-      const next = Math.max(y + 1, until);
-      if (next === y || !Number.isFinite(next)) return null;
-      y = next;
-      x = minX;
-      until = Infinity;
-    }
+    // Every position in the row stays blocked until the earliest blocker ends.
+    const next = Math.max(y + 1, until);
+    if (next === y || !Number.isFinite(next)) return null;
+    y = next;
+    x = minX;
+    until = Infinity;
   }
   return null;
 }
@@ -229,11 +235,26 @@ function resolve(
   horizontal: boolean,
   rise: boolean,
 ): LayoutItem {
-  const position = horizontal
-    ? seek(item, placed, 0, cols - item.w)
-    : seek(item, placed, item.x, item.x);
-  if (!position) fail('NO_SPACE', { reason: 'maxRows', id: item.id });
-  let { x, y } = position;
+  let { x, y } = item;
+  if (horizontal && item.w < cols) {
+    const position = seek(item, placed, 0, cols - item.w);
+    if (!position) fail('NO_SPACE', { reason: 'maxRows', id: item.id });
+    ({ x, y } = position);
+  } else {
+    // Occupied rows are visited in ascending order so a cascade takes one pass.
+    for (const other of placed) {
+      if (other.y >= y + item.h) break;
+      if (
+        other.y + other.h > y &&
+        other.x < x + item.w &&
+        x < other.x + other.w
+      ) {
+        y = other.y + other.h;
+      }
+    }
+    if (!Number.isFinite(y))
+      fail('NO_SPACE', { reason: 'maxRows', id: item.id });
+  }
   if (rise) {
     let floor = 0;
     for (const p of placed) {
@@ -248,6 +269,12 @@ function resolve(
     else y = floor;
   }
   return place(item, x, y);
+}
+
+function insertByRow(layout: LayoutItem[], item: LayoutItem): void {
+  let i = layout.length;
+  while (i > 0 && layout[i - 1]!.y > item.y) i--;
+  layout.splice(i, 0, item);
 }
 
 export function reflow(
@@ -276,9 +303,10 @@ export function reflow(
   for (const item of sorted) {
     if (!pinsPlaced && tier(item) > 0) {
       pinsPlaced = true;
-      placed.push(...pinned);
+      for (const pin of pinned) insertByRow(placed, pin);
     }
-    placed.push(
+    insertByRow(
+      placed,
       resolve(
         item,
         placed,
@@ -288,7 +316,7 @@ export function reflow(
       ),
     );
   }
-  if (!pinsPlaced) placed.push(...pinned);
+  if (!pinsPlaced) for (const pin of pinned) insertByRow(placed, pin);
   return Object.freeze(placed.sort(readingOrder));
 }
 
@@ -306,7 +334,13 @@ export function checkOverflow(
   issues: NormalizeIssue[],
   breakpoint?: string,
 ): void {
-  if (bottom(layout) > maxRows)
+  if (
+    bottom(layout) > maxRows &&
+    !issues.some(
+      (entry) =>
+        entry.code === 'MAX_ROWS_EXCEEDED' && entry.breakpoint === breakpoint,
+    )
+  )
     issue(issues, 'MAX_ROWS_EXCEEDED', undefined, breakpoint);
 }
 
@@ -379,8 +413,17 @@ export function scale(
   toCols: number,
 ): LayoutItem {
   if (fromCols === toCols) return item;
-  const x = Math.round(item.x * (toCols / fromCols));
-  const w = Math.max(1, Math.round(item.w * (toCols / fromCols)));
+  // Preserve the rounding of exact half cells and avoid overflowing the product.
+  const proportional = (cells: number) => {
+    const product = cells * toCols;
+    return Math.round(
+      Number.isFinite(product)
+        ? product / fromCols
+        : cells * (toCols / fromCols),
+    );
+  };
+  const x = proportional(item.x);
+  const w = Math.max(1, proportional(item.w));
   return { ...item, x, w };
 }
 
@@ -418,7 +461,7 @@ export function findFreePosition(
   const maxX = fixedX === undefined ? cols - w : minX;
   const found = seek(
     { x: minX, y: Math.max(0, Math.round(startY ?? 0)), w, h },
-    layout,
+    [...layout].sort(readingOrder),
     minX,
     maxX,
     maxRows - h,
@@ -432,6 +475,7 @@ export function moveTarget(
   y: number,
   cols: number,
 ): LayoutItem {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) fail('INVALID_ARGUMENT');
   return place(
     item,
     clamp(Math.round(x), 0, cols - item.w),
@@ -448,6 +492,7 @@ export function resizeTarget(
   start = false,
   top = false,
 ): LayoutItem {
+  if (!Number.isFinite(w) || !Number.isFinite(h)) fail('INVALID_ARGUMENT');
   const { minW, maxW, minH, maxH } = constraints(item, cols, maxRows);
   const end = item.x + item.w;
   const bottom = item.y + item.h;
@@ -516,10 +561,16 @@ export function applyTarget(
       : [target];
   const settled = reflow(layout, cols, compact, pinned, false);
   const result = compactLayout(settled, cols, compact);
-  if (
-    maxRows !== Infinity &&
-    bottom(result) > Math.max(maxRows, bottom(layout))
-  )
-    return { reason: 'maxRows' };
+  if (exceedsRows(result, layout, maxRows)) return { reason: 'maxRows' };
   return { layout: result };
+}
+
+export function exceedsRows(
+  next: Layout,
+  previous: Layout,
+  maxRows: number,
+): boolean {
+  return (
+    maxRows !== Infinity && bottom(next) > Math.max(maxRows, bottom(previous))
+  );
 }

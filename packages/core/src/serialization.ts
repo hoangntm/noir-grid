@@ -60,22 +60,14 @@ function readSerialized(input: unknown): SerializedLayout {
       !Array.isArray(value.items)
     )
       invalid();
+    for (const item of value.items) validateItem(item);
   }
-  // The envelope is checked here; restore validates individual items in the accepted layouts.
   return current as unknown as SerializedLayout;
 }
 
 /** Validate the current version or migrate an older persisted layout to it. */
 export function migrateSerialized(input: unknown): SerializedLayout {
-  const parsed = readSerialized(input);
-  try {
-    for (const { items } of Object.values(parsed.layouts)) {
-      for (const item of items) validateItem(item);
-    }
-  } catch {
-    invalid();
-  }
-  return parsed;
+  return readSerialized(input);
 }
 
 /** Check whether a value has the current serialized layout format. */
@@ -94,7 +86,7 @@ export function restoreLayouts(
   options: GridOptions,
   issues: NormalizeIssue[],
 ): Authored {
-  const { layouts } = readSerialized(input);
+  const { layouts } = migrateSerialized(input);
   const keys = Object.keys(layouts).sort();
   const fallback =
     options.breakpoints === null && !Object.hasOwn(layouts, 'default')
