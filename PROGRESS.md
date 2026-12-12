@@ -53,6 +53,7 @@ _Last updated: 2026-12-11 (evening)_
 | 2026-12-12 07:10 | G2 fixed all review items (2ec120a, D-G2-1..10 in API.md, 111 tests, coverage 99%). Size still 10,497 B; createGrid alone 9,463 B. The 8 kB budget is the owner's G2 acceptance criterion (MASTER_PROMPT), so Coordinator did NOT lower it: ordered one dedicated size pass (bundled dist + mangleProps for internal fields, shared freeze/validation helpers, merged placement paths). If it still fails, it goes to Open questions for the owner. G4a/G4b start in parallel from `feat/g2-grid-core` (public API frozen after review) once `~/.codex` resets (09:44), so they don't burn the managed account G2 is using. | Coordinator |
 | 2026-12-12 07:10 | Managed Codex account out of credits during the G2 size pass (dispatch `ctx_3854f3b04ca5`, task `task_8724ab0ac06a`). Both accounts reset 09:44 +07. Session-only cron at 09:47 resumes G2 in the same thread and dispatches G4a/G4b on `~/.codex`. If this Coordinator session is closed, do those steps manually. | Coordinator |
 | 2026-12-12 09:56 | Owner: don't worry about Codex quota; use it freely and just wait out 5h limits. G2 size pass resumed; G4a (`ctx_451bc154d75d`) and G4b (`ctx_d7d7e6a96562`) dispatched in parallel (Codex gpt-6.2-sol high). | Owner / Coordinator |
+| 2026-12-12 14:08 | Managed Codex account out of credits (reset 18:51) during G4b fixes; Orca relaunched G4a/G4b on `~/.codex` (quota OK). G4b sent continue in the same thread. | Coordinator |
 
 ## Open questions (ask at next gate)
 
