@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+@import '../../../docs/design/grid-theme.css';
+@source "../../../registry/angular";
+
+body {
+  margin: 0;
+  background: #f3f4f5;
+  color: var(--grid-item-fg);
+  font-family: Archivo, system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--grid-placeholder-bg);
+  color: var(--grid-item-fg);
+}

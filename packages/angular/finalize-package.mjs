@@ -11,10 +11,12 @@ for (const bundle of globSync('dist/**/*.mjs')) {
 }
 
 delete manifest.dependencies?.tslib;
-if (Object.keys(manifest.dependencies ?? {}).length === 0) {
-  delete manifest.dependencies;
-}
+const coreManifest = JSON.parse(readFileSync('../core/package.json', 'utf8'));
+manifest.dependencies[coreManifest.name] = '^' + coreManifest.version;
 delete manifest.publishConfig.directory;
+delete manifest.main;
+manifest.types = './index.d.ts';
+manifest.exports['./styles.css'] = './styles.css';
 if (Object.keys(manifest.publishConfig).length === 0) {
   delete manifest.publishConfig;
 }

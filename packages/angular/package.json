@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node finalize-package.mjs",
-    "typecheck": "ngc --noEmit -p tsconfig.json"
+    "typecheck": "ngc --noEmit -p tsconfig.json",
+    "build:test": "ngc -p tsconfig.test.json",
+    "size": "node scripts/size.mjs && size-limit"
   },
   "publishConfig": {
     "directory": "dist"
@@ -23,7 +25,12 @@
     "@angular/core": "20.3.36",
     "ng-packagr": "20.3.2",
     "tslib": "^2.9.1",
-    "@angular/common": "20.3.36"
+    "@angular/common": "20.3.36",
+    "@angular/platform-browser": "20.3.36",
+    "@size-limit/file": "14.3.0",
+    "esbuild": "^0.28.2",
+    "happy-dom": "21.0.4",
+    "size-limit": "14.3.0"
   },
   "main": "./dist/fesm2022/noir-ui-grid-angular.mjs",
   "types": "./dist/index.d.ts",

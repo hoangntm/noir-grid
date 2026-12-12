@@ -1,0 +1,255 @@
+:root {
+  /* Container */
+  --grid-bg: transparent;
+  --grid-line: #dce0e4; /* construction lines; decorative only */
+
+  /* Item surface */
+  --grid-item-bg: #ffffff;
+  --grid-item-fg: #111418;
+  --grid-item-border: #7f8893; /* 3.59:1 on item bg, 3.26:1 on #f3f4f5 */
+  --grid-item-radius: 0px;
+  --grid-item-shadow: none;
+  --grid-item-shadow-active:
+    0 1px 0 rgb(17 20 24 / 0.04), 0 12px 32px -8px rgb(17 20 24 / 0.22);
+
+  /* Placeholder (dashed outline over a wash) */
+  --grid-placeholder-bg: #efe1df;
+  --grid-placeholder-border: #c8341a; /* 4.17:1 on its own bg, 5.30:1 on white */
+
+  /* Handles */
+  --grid-handle-fg: #4b535c;
+  --grid-handle-bg-hover: #e6e9ec;
+
+  /* The single accent */
+  --grid-accent: #c8341a;
+
+  /* Focus (colour + offset; width is fixed at 2px by the components) */
+  --grid-focus-ring: #c8341a;
+  --grid-focus-ring-offset: 2px;
+
+  /* Blocked state */
+  --grid-blocked: #4b535c;
+
+  /* Motion: transform transitions only */
+  --grid-transition-duration: 180ms;
+  --grid-transition-easing: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Stacking */
+  --grid-z-active: 10;
+}
+
+.dark {
+  --grid-bg: transparent;
+  --grid-line: #20262d;
+
+  --grid-item-bg: #14181d;
+  --grid-item-fg: #e9ecef;
+  --grid-item-border: #5e6873; /* 3.14:1 on item bg, 3.36:1 on #0d1014 */
+  --grid-item-radius: 0px;
+  --grid-item-shadow: none;
+  --grid-item-shadow-active:
+    0 1px 0 rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.7);
+
+  --grid-placeholder-bg: #251919;
+  --grid-placeholder-border: #ff6b4a; /* 6.05:1 on its own bg */
+
+  --grid-handle-fg: #9aa3ad;
+  --grid-handle-bg-hover: #232931;
+
+  --grid-accent: #ff6b4a;
+
+  --grid-focus-ring: #ff6b4a;
+  --grid-focus-ring-offset: 2px;
+
+  --grid-blocked: #9aa3ad;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --grid-transition-duration: 0ms;
+  }
+}
+
+/* Container: guide lines only while something is moving (the CAD snap grid) */
+.noir-grid {
+  background: var(--grid-bg);
+}
+.noir-grid[data-grid-interacting='true'] {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    calc((100% + var(--grid-gap-x)) / var(--grid-cols)) 100%,
+    100% calc(var(--grid-row-height) + var(--grid-gap-y));
+}
+
+/* Item */
+.noir-grid-item {
+  background: var(--grid-item-bg);
+  color: var(--grid-item-fg);
+  border: 1px solid var(--grid-item-border);
+  border-radius: var(--grid-item-radius);
+  box-shadow: var(--grid-item-shadow);
+}
+.noir-grid[data-grid-transitions='true'] .noir-grid-item {
+  transition: transform var(--grid-transition-duration)
+    var(--grid-transition-easing);
+}
+.noir-grid[data-grid-transitions='true'] .noir-grid-item[data-lifted='true'] {
+  transition-duration: min(120ms, var(--grid-transition-duration));
+}
+.noir-grid:focus-visible,
+.noir-grid-item:focus-visible,
+[data-grid-drag-handle]:focus-visible {
+  outline: 2px solid var(--grid-focus-ring);
+  outline-offset: var(--grid-focus-ring-offset);
+}
+
+/* Lifted / dragging / resizing: red outline, shadow, grips */
+.noir-grid-item:is(
+  [data-lifted='true'],
+  [data-dragging='true'],
+  [data-resizing='true']
+) {
+  border-color: var(--grid-accent);
+  box-shadow: var(--grid-item-shadow-active);
+  z-index: var(--grid-z-active);
+}
+
+/* Placeholder: the dashed hidden line */
+.noir-grid-placeholder {
+  background: var(--grid-placeholder-bg);
+  outline: 1px dashed var(--grid-placeholder-border);
+  outline-offset: -1px;
+  border-radius: var(--grid-item-radius);
+  pointer-events: none;
+}
+
+/* Blocked (proposal §5): hatching on the moving item; placeholder unchanged */
+.noir-grid-item[data-blocked='true'] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--grid-blocked) 0 1px,
+    transparent 1px 6px
+  );
+  border-style: dashed;
+  border-color: var(--grid-blocked);
+}
+.noir-grid[data-grid-blocked='true']:has([data-grid-floating='true']) {
+  cursor: not-allowed;
+}
+.noir-grid[data-grid-blocked='true']
+  [data-grid-floating='true']
+  :is([data-grid-drag-handle], [data-grid-resize-handle]) {
+  cursor: not-allowed !important;
+}
+
+/* Drag handle: 24 × 24 hit area, glyph inherits currentColor */
+[data-grid-drag-handle] {
+  inline-size: 24px;
+  block-size: 24px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--grid-handle-fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--grid-item-radius);
+}
+[data-grid-drag-handle]:hover {
+  background: var(--grid-handle-bg-hover);
+  color: var(--grid-item-fg);
+}
+[data-grid-drag-handle][aria-pressed='true'] {
+  color: var(--grid-accent);
+}
+[data-grid-drag-handle]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Resize handle: 24 × 24 hit area centred on the edge/corner, 7 px visible grip */
+[data-grid-resize-handle] {
+  position: absolute;
+  inline-size: 24px;
+  block-size: 24px;
+}
+[data-grid-resize-handle]:is([data-grid-resize-handle^='n']) {
+  top: -12px;
+}
+[data-grid-resize-handle]:is([data-grid-resize-handle^='s']) {
+  bottom: -12px;
+}
+[data-grid-resize-handle]:is([data-grid-resize-handle$='w']) {
+  left: -12px;
+}
+[data-grid-resize-handle]:is([data-grid-resize-handle$='e']) {
+  right: -12px;
+}
+[data-grid-resize-handle]:is(
+  [data-grid-resize-handle='n'],
+  [data-grid-resize-handle='s']
+) {
+  left: calc(50% - 12px);
+}
+[data-grid-resize-handle]:is(
+  [data-grid-resize-handle='e'],
+  [data-grid-resize-handle='w']
+) {
+  top: calc(50% - 12px);
+}
+[data-grid-resize-handle]::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 7px;
+  block-size: 7px;
+  translate: -50% -50%;
+  background: var(--grid-item-bg);
+  border: 1px solid var(--grid-handle-fg);
+  opacity: 0;
+}
+.noir-grid-item:is(:hover, :focus-within) [data-grid-resize-handle]::after {
+  opacity: 1;
+}
+.noir-grid-item:is(
+    [data-lifted='true'],
+    [data-dragging='true'],
+    [data-resizing='true']
+  )
+  [data-grid-resize-handle]::after {
+  opacity: 1;
+  border-color: var(--grid-accent);
+}
+@media (pointer: coarse) {
+  [data-grid-resize-handle='se']::after {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .noir-grid-item {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .noir-grid-item:focus-visible,
+  [data-grid-drag-handle]:focus-visible,
+  .noir-grid-placeholder {
+    outline-color: Highlight;
+  }
+  .noir-grid-item:is(
+    [data-dragging='true'],
+    [data-lifted='true'],
+    [data-resizing='true']
+  ) {
+    border-color: Highlight;
+    box-shadow: none;
+  }
+  .noir-grid-item[data-blocked='true'] {
+    border-color: GrayText;
+    background-image: repeating-linear-gradient(
+      135deg,
+      GrayText 0 1px,
+      transparent 1px 6px
+    );
+  }
+}

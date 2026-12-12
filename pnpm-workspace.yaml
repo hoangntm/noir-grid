@@ -1,6 +1,9 @@
 packages:
   - 'packages/*'
   - 'apps/*'
+  - 'examples/angular'
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true
+  lmdb: false
+  msgpackr-extract: false

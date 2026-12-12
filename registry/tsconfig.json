@@ -1,0 +1,13 @@
+{
+  "extends": "../packages/angular/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/registry/*": ["./*"],
+      "@angular/core": ["../packages/angular/node_modules/@angular/core"],
+      "@angular/common": ["../packages/angular/node_modules/@angular/common"],
+      "@noir-ui/grid-angular": ["../packages/angular/dist/index.d.ts"]
+    }
+  },
+  "include": ["angular/**/*.ts"],
+  "exclude": ["__fixtures__"]
+}
